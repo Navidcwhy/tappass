@@ -248,9 +248,16 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - **`src/routes/sv.tsx` och `src/routes/en.tsx`:** i JSON-LD står `operatingSystem: "Android, iOS"`.
   - **`public/llms.txt`:** har fått avsnittet App med länkar till båda butikerna.
   - **`src/lib/store-links.ts` och `src/routes/t.$.tsx`:** `sunQuery(search)` behåller bara `e` (eller `p`, som skrivs om till `e`) med 32 hex och `c` med 16 hex. Android-omdirigeringen och "Jag har redan appen" skickar nu med `?e=…&c=…`. Testat i Node (14 kontroller), även mot appens `sunFromQuery`.
-  - **Ej ändrat, Navids beslut behövs:**
-    - Sajten beskriver stämpeln som "massiv mahogny och mässing" med lasergraverad logga. Prototypen är 3D-printad.
-    - Sidan Radera din data säger att enhets-ID:t syns i appens inställningar, men appen visar det inte.
+  - **Ej ändrat 2026-11-22, löst 2026-12-01 (se nästa punkt):** stämpelbeskrivningen "massiv mahogny och mässing" och påståendet om enhets-ID i appens inställningar.
+- **tappass.se, ny hemsida 2026-12-01:** utkastet `drft_01m8rgmajyf71rnpk8ed8wh9e4` publicerades 2026-12-01 ca 16.25. `accept_draft` gav projektets main `8ec3d46` (samma commit som granskades) och `deploy_project` hade id `d26401b1…`. Navid godkände i chatten.
+  - **Språk:** svenska är standard. Engelska väljs bara om `navigator.languages` saknar sv och tidszonen inte är Europe/Stockholm. Ett val i `localStorage` går före. Ingen IP-geolokalisering. `/` är svenska med canonical `/sv`.
+  - **Pris, alltid inklusive moms:** Butik 459 kr/mån per ställe (367 kr exkl. moms). Kedja från 2 ställen under samma namn eller koncern: 399/359/319 kr/mån per ställe vid 2–4/5–9/10+. Startavgift 200 kr inkl. moms per ställe, en enda för en hel kedja. Ersättningsstämpel 249 kr inkl. moms. 30 dagars gratis provperiod; första fakturan efter den innehåller startavgiften. Ingen bindningstid.
+  - **Köpvillkoren § 4** (`kopvillkor.tsx`, `purchase-terms.tsx`) är omskrivna efter detta. Det står inget om vem som äger stämpeln. JSON-LD anger 459 SEK inkl. moms (`valueAddedTaxIncluded`).
+  - **Hero:** `PhoneDemo.tsx` spelar `public/demo/tappass-app-demo.mp4` (riktiga appinspelningar, svenskt gränssnitt även för engelska besökare). Butiksdemon, produktflikarna och "För dig" är ombyggda med skärmbilder i `public/img/{app,panel,stamp}/`. `LazyCharts.tsx` är borttagen.
+  - **Stämpelbilden** är en CAD-render, inte ett foto. Byt när det finns ett foto av prototypen. Stämpeln beskrivs som kompakt, limegrön med TapPass-loggan graverad.
+  - **Taglinen** säger "ingen kassakoppling, ingen app för butiken" (kunden behöver appen).
+  - **Kontakt:** `info@tappass.se` överallt, även på de sju juridiska sidorna. "Senast uppdaterad" är 1 december 2026. Raden om enhets-ID är borttagen från Radera din data.
+  - **Öppet:** beställningsformuläret sparar bara beställningen och skickar inget mejl. Svara på leveransen av `info@tappass.se` (testmejl till Gmail) är inte kontrollerat.
 
 ## Butiksbilder (App Store och Google Play)
 
