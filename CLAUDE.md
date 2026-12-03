@@ -163,7 +163,7 @@ Testbutiken Bryggans Bageri (`bryggan`) raderades 2026-11-15.
 
 Sedan 2026-12-02 sköts arbetet från Folde.AI AB:s Claude Team-konto, där Navid är Owner. Kontona hos tjänsterna är Navids.
 
-- **GitHub:** `Navidcwhy/tappass` är kopplat med skrivrätt sedan 2026-12-03. `gh api` fungerar; skapa och slå ihop PR med `gh api repos/Navidcwhy/tappass/pulls` och `…/pulls/N/merge`. `Navidcwhy/tappass-arkiv` saknas i Claude GitHub-appens repoåtkomst och läggs till under github.com/settings/installations.
+- **GitHub:** `Navidcwhy/tappass` är kopplat med skrivrätt sedan 2026-12-03. `gh api` fungerar; skapa och slå ihop PR med `gh api repos/Navidcwhy/tappass/pulls` och `…/pulls/N/merge`. `Navidcwhy/tappass-arkiv` syns inte alls för Claude GitHub-appen (kontrollerat 2026-12-03, efter att Navid ändrat appens repoåtkomst), fast appen ser tolv andra av Navids repon, även privata. Kontrollera repots exakta namn och ägare. Grenar går inte att radera härifrån (proxyn svarar 403); Navid raderar dem på GitHub.
 - **Lovable, Supabase och Expo:** kopplade och testade (`get_project`, `list_tables`, `build_list`).
 - **Webbläsare:** den inbyggda webbläsaren i Claude-appen på Navids dator. Den fungerar bara när appen är öppen och online. Claude in Chrome var inte anslutet 2026-12-02.
 
@@ -260,15 +260,17 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
 - **tappass.se, ny hemsida 2026-12-01:** utkastet `drft_01m8rgmajyf71rnpk8ed8wh9e4` publicerades 2026-12-01 ca 16.25. `accept_draft` gav projektets main `8ec3d46` (samma commit som granskades) och `deploy_project` hade id `d26401b1…`. Navid godkände i chatten.
   - **Språk:** svenska är standard. Engelska väljs bara om `navigator.languages` saknar sv och tidszonen inte är Europe/Stockholm. Ett val i `localStorage` går före. Ingen IP-geolokalisering. `/` är svenska med canonical `/sv`.
   - **Pris, alltid inklusive moms:** Butik 459 kr/mån per ställe (367 kr exkl. moms). Kedja från 2 ställen under samma namn eller koncern: 399/359/319 kr/mån per ställe vid 2–4/5–9/10+. Startavgift 200 kr inkl. moms per ställe, en enda för en hel kedja. Ersättningsstämpel 249 kr inkl. moms. 30 dagars gratis provperiod; första fakturan efter den innehåller startavgiften. Ingen bindningstid.
-  - **Köpvillkoren § 4** (`kopvillkor.tsx`, `purchase-terms.tsx`) är omskrivna efter detta. Det står inget om vem som äger stämpeln (se nästa punkt för utkastet som rättar det). JSON-LD anger 459 SEK inkl. moms (`valueAddedTaxIncluded`).
+  - **Köpvillkoren § 4** (`kopvillkor.tsx`, `purchase-terms.tsx`) är omskrivna efter detta. Stämpelns ägande lades till 2026-12-03 (se nästa punkt). JSON-LD anger 459 SEK inkl. moms (`valueAddedTaxIncluded`).
   - **Hero:** `PhoneDemo.tsx` spelar `public/demo/tappass-app-demo.mp4` (riktiga appinspelningar, svenskt gränssnitt även för engelska besökare). Butiksdemon, produktflikarna och "För dig" är ombyggda med skärmbilder i `public/img/{app,panel,stamp}/`. `LazyCharts.tsx` är borttagen.
   - **Stämpelbilden** är en CAD-render, inte ett foto. Byt när det finns ett foto av prototypen. Stämpeln beskrivs som kompakt, limegrön med TapPass-loggan graverad.
   - **Taglinen** säger "ingen kassakoppling, ingen app för butiken" (kunden behöver appen).
   - **Kontakt:** `info@tappass.se` överallt, även på de sju juridiska sidorna. "Senast uppdaterad" är 1 december 2026. Raden om enhets-ID är borttagen från Radera din data.
-  - **Öppet:** beställningsformuläret sparar bara beställningen och skickar inget mejl. Svara på leveransen av `info@tappass.se` (testmejl till Gmail) är inte kontrollerat.
-- **Två utkast 2026-12-02, inte publicerade** (publiceras bara på Navids "publicera"):
+  - **Öppet:** leveransen av mejl från `info@tappass.se` (SPF, DKIM, DMARC, testmejl till Gmail) är inte kontrollerad. Att beställningsformuläret inte mejlade är löst 2026-12-03 (se nästa punkt).
+- **Två utkast från 2026-12-02, publicerade 2026-12-03 ca 14.20** på Navids "publicera de 2 utkasten". `accept_draft` gav först main `8bb9f6e` (beställningsmejlet) och sedan `a26b3fb` (köpvillkoren, flyttade ovanpå). Diffen `8ec3d46..a26b3fb` omfattar bara de fyra filerna nedan. `deploy_project` hade id `830891d4…`, och tappass.se/kopvillkor visade den nya texten och datumet 2 december 2026 efteråt.
   - **Beställningsmejl** (`drft_01m8w6skqcesyt98f3mz79try5`, commit `8bb9f6e`, ändrar `src/lib/leads.functions.ts` och `src/routes/lovable/email/queue/process.ts`): beställningen sparas först och köas sedan som mejl till `info@tappass.se` från `bestallningar@notify.tappass.se`, med ämnet "Ny beställning: {café}", svensk tid och Reply-To till kunden när kunden valt e-post. Ett mejlfel stoppar aldrig beställningen, och `leads.email_sent` sätts bara när mejlet köats. Domänen `notify.tappass.se` är redan verifierad, så inga DNS-ändringar behövs.
-    - Läge 2026-12-02: `leads` hade 0 rader (formuläret har aldrig använts), och pg_cron-jobbet `process-email-queue` fanns inte. Lovables mejlkö kan schemalägga jobbet först när något köas, så kontrollera efter publiceringen med en testbeställning att mejlet kommer fram. Gör det inte det: be Lovable i huvudprojektet att slutföra mejlinställningen.
+    - `leads` hade 0 rader 2026-12-03, så formuläret har aldrig använts.
+    - pg_cron-jobbet `process-email-queue` saknas när kön är tom, och det är normalt. Triggern `email_queue_wake_transactional` (funktionen `email_queue_wake`) schemalägger jobbet och anropar `https://project--291764fb-…lovable.app/lovable/email/queue/process` när något köas, och `email_queue_dispatch` tar bort jobbet när kön är tom igen (kontrollerat med `pg_get_functiondef` 2026-12-03).
+    - Kvar: en riktig testbeställning på tappass.se. Kontrollera sedan att `leads.email_sent` är `true`, att `email_send_log` har en rad med status `sent` och att mejlet kommer fram. Om aviseringsmejlen har en avregistreringslänk ska ingen trycka på den: mejlet skickas med en avregistreringsnyckel för `info@tappass.se`, och adressen kan då spärras för fler aviseringar.
   - **Köpvillkoren § 4, stämpelns ägande** (`drft_01m8w6z7znfayskfjcc9vgjftg`, commit `a5494a8`, sv och en): Navid beslutade 2026-12-02 att Folde.AI AB äger stämpeln. Startavgiften är inte ett köp av den. Förlorad eller trasig stämpel (utom normalt slitage och fabrikationsfel) kostar 249 kr. När avtalet upphör stänger Folde.AI AB av stämpeln, butiken ska återlämna den inom 30 dagar, Folde.AI AB får hämta den, och 249 kr debiteras om den inte återlämnas. § 5 behåller sitt nummer. Öppet: vem som betalar returfrakten, och Miyabi och Jernet ska informeras om ändringen.
 
 ## Butiksbilder (App Store och Google Play)
@@ -348,7 +350,7 @@ Gratis dagligt lyckohjul som ger dubbelstämplar. Design: kanvasens rad "Dagens 
     - Via den inbyggda webbläsaren i Claude-appen, inloggad med Navids Google-konto. Utvecklarkontot är Folde.AI AB (`4651065011642689234`) och appen har id `4973613071953633271`.
     - Webbläsaren saknar filuppladdning. Filerna hämtades därför i sidan från raw.githubusercontent.com och lades i filfältet med `DataTransfer`.
     - Hämtning från localhost och från expo.dev fungerar inte inifrån sidan: localhost stoppas, och expo.dev saknar CORS.
-    - Bygget låg tillfälligt på grenen `tmp/play-aab-1.0.1`. Filen är borttagen igen, men grenen gick inte att radera härifrån eftersom proxyn svarar 403 på borttagning. Radera den på GitHub.
+    - Bygget låg tillfälligt på grenen `tmp/play-aab-1.0.1`. Filen är borttagen igen, och Navid raderade grenen på GitHub 2026-12-03 (proxyn svarar 403 på borttagning härifrån).
     - Kontroller före uppladdning: alla 64-bitars bibliotek är 16 kB-justerade, och SHA-256 är `B55D4184…`.
   - **Play Consoles anmärkningar:**
     - Deobfuskeringsfil saknas. Det är ofarligt.
