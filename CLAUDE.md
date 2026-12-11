@@ -51,6 +51,8 @@ supabase_migration_v15_fodelsedag.sql # v15: födelsedagspresent (cafes.birthday
 supabase_migration_v16_bjud_in.sql # v16: bjud in en vän (invite_codes, invites, trigger stamps_invite på riktiga stämplingar, invite_status/code/redeem/ack, merchant_invite_stats, cafes.invite_enabled; merge_users = v14 + inbjudningar) (körd 2026-11-14)
 supabase_migration_v17_dynamiska_taggar.sql # v17: dynamiska taggar (NTAG 424 DNA, SUN): tag_sdm (nycklar, UID, räknare), aes_cmac/sdm_verify, tap_token = tunn yttre funktion som kontrollerar e/c och anropar tap_token_core (v8, bytt namn), admin_sdm_issue_keys/enforce/disable/status (körd 2026-11-14; inga taggar har nycklar än); programmering och utrullning i README-v17-ntag424.md
 supabase_migration_v18_kedjor.sql # v18: kedjekort och huvudkonto (cafes.is_chain/chain_id/own_card, stamps.place_id + trigger stamps_place, scope_places/scope_cards/card_of, merchant_chain/_overview/_view, admin_chain_*; 31 funktioner omskrivna efter v17-läget) (körd 2026-11-15 i SQL Editor; ingen kedja skapad än); README-v18-kedjor.md
+supabase_migration_v19_wallet_nycklar.sql # v19: Wallet steg 1 – wallet_settings (publika värden, RLS utan klientåtkomst) + wallet_secret/wallet_secret_init (Vault, bara service_role, bara namnen wallet_google_key/wallet_apple_key) (körd 2026-12-11 via apply_migration; testad i PGlite, 19 kontroller)
+supabase/functions/wallet/   # Edge Function "wallet" (verify_jwt av, version 1 sedan 2026-12-11), se avsnittet Wallet
 plugins/
   withLaunchedFromHistoryFix.js # Android (native, kräver bygge): rensar gammal länk vid start från "senaste appar"
 src/
@@ -313,6 +315,17 @@ Gratis dagligt lyckohjul som ger dubbelstämplar. Design: kanvasens rad "Dagens 
 - **Butikspanelen:** sektionen "Kampanjstämplar" på tappass.se/m (`merchant_campaign_stats`) visar bonusstämplar (30 dagar och totalt), aktiva dubbelstämplar, nya kunder via hjulet och överförda stämplar, med länk till köpvillkoren § 5.
 - **Appen:** fliken "Hjul" (`DailyWheel.js`, prick när ett snurr väntar). Reglerna nås via "Regler" och hjälpknappen (Apple 5.3: Folde.AI AB är sponsor; Apple och Google är inte inblandade). En aktiv bonus syns på kortet ("Dubbelstämpel aktiv") och som ×2 under Ställen.
 - **Fusk:** `device_id` utan konto gör att snurr kan "farmas" med nya id, men bonusen kräver ändå en riktig stämpling på plats.
+
+## Wallet (påbörjad 2026-12-11)
+
+Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar stämpeln (eller skannar en QR-kod), sidan tappass.se/t/… stämplar och erbjuder "Lägg till i Wallet", och kortet uppdateras vid varje stämpling. Appen finns kvar. Navid bad 2026-12-11 att arbetet startar; han har en Samsung, så Google testas först och Apple-kortet behöver någon med iPhone.
+
+- **Varför inte NFC-kort i Wallet:** Wallet-kort med NFC kräver en läsare i kassan (Apple: certifierad läsare och NFC-tillstånd från Apple; Google Smart Tap: läsare). Våra stämplar är passiva taggar, så telefonen läser stämpeln och inte tvärtom.
+- **Nycklar:** Edge Function `wallet` skapar RSA-nycklarna (2048) första gången `/keys` anropas och sparar dem i Vault (`wallet_google_key`, `wallet_apple_key`, skapade 2026-12-11 18.13). De lämnar aldrig servern; läs dem aldrig med SQL. Publika delar i `wallet_settings`: `google_cert_pem` (självsignerat, gäller t.o.m. 2031-12-31, laddas upp som nyckel på Googles tjänstekonto) och `apple_csr_pem` (laddas upp hos Apple för Pass Type ID-certifikatet). `/keys` visar dem och nycklarnas SHA-256 (google `d6e36804…`, apple `e45b380e…`).
+- **Inställningar som saknas** (rader i `wallet_settings`, publika): `google_issuer_id`, `google_sa_email`, senare `apple_pass_cert_pem`, `apple_team_id` (`Y3BW6QGTQG`) och `apple_pass_type_id` (förslag `pass.se.tappass.card`).
+- **Funktionen** (`supabase/functions/wallet/`, deploy med Supabase-kopplingen, `verify_jwt: false` eftersom Apple och Google anropar utan Supabase-JWT): `/keys`; `/img/stamps.png?ink=8E3B24&n=4&of=9&t=3.5.8&w=1032&h=336` ritar stämpelraden som i appen (cookie9, bock, paket på delbelöningar) i butikens färger; `/img/mark.png` TapPass-märket; `/spike/google` (skapar testklass och testkort för Jernet och skickar vidare till Googles spara-sida), `/spike/google/stamp`, `/spike/google/reset`, `/spike/google/info`. Edge Functions visar aldrig HTML (Supabase gör om `text/html` till text), så kundsidorna byggs på tappass.se (Lovable) och anropar funktionen.
+- **Kvar i steg 1 (kräver Navids dator, inbyggda webbläsaren):** Google Pay & Wallet Console: utgivarkonto för Folde.AI AB (Navid godkänner villkoren). Google Cloud: projekt, Wallet-API:t på, tjänstekonto, "Upload existing key" med `google_cert_pem`, tjänstekontot inbjudet som Developer i konsolen. Apple: Pass Type ID och Pass Type ID-certifikat från `apple_csr_pem` (kräver Admin eller Account Holder i utvecklarkontot).
+- **Supabase-viloläge:** 2026-12-11 svarade projektet "hibernated and will wake on next supported request", och SQL via kopplingen gav lösenordsfel tills databasen vaknat. Kontrollera om kundernas första tapp efter en lugn period blir långsamma.
 
 ## Kända begränsningar
 
