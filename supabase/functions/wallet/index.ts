@@ -1,9 +1,10 @@
 // TapPass Wallet (Edge Function "wallet"): nycklar, kortbilder och Google Wallet.
-// Steg 1 (test): /keys, /img/*, /spike/google/*. Inga sidor i HTML – Supabase visar HTML som text.
+// Steg 1 (test): /keys, /img/*, /apple/cert, /spike/google/*. Inga sidor i HTML – Supabase visar HTML som text.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { ensurePublic, keyPair, publicKeyFingerprint } from "./keys.ts";
 import * as g from "./google.ts";
 import { markPng, stampsPng } from "./draw.ts";
+import { fromB64url, storeCertificate } from "./apple.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const BASE = `${SUPABASE_URL}/functions/v1/wallet`;
@@ -131,6 +132,18 @@ Deno.serve(async (req) => {
         bg: hexParam(p.get("bg"), null),
         arc: hexParam(p.get("arc"), "#1A1612")!,
       }), 86400);
+    }
+
+    // Apples Pass Type ID-certifikat (publikt). Sparas bara om det hör till vår nyckel och är signerat av Apple.
+    if (path === "/apple/cert") {
+      const der = url.searchParams.get("der");
+      if (!der) return text("Saknar certifikatet (der).", 400);
+      try {
+        const info = await storeCertificate(sb, fromB64url(der));
+        return text(`Apple-certifikatet är sparat.\nPass Type ID: ${info.passTypeId}\nTeam: ${info.teamId}\nUtfärdat av: ${info.issuer} (WWDR ${info.wwdr})\nGäller till: ${info.notAfter}`);
+      } catch (e) {
+        return text(`Certifikatet sparades inte: ${(e as Error).message}`, 422);
+      }
     }
 
     if (path.startsWith("/spike/google")) return await spikeGoogle(path);
