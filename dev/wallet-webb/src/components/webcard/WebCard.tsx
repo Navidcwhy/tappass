@@ -1,0 +1,1165 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, Clock, Gift, Loader2, Sparkles } from "lucide-react";
+import wordmarkDark from "../../assets/brand/tappass-wordmark-dark-bg.svg";
+import googleWalletSv from "../../assets/wallet/google-wallet-sv.svg";
+import googleWalletEn from "../../assets/wallet/google-wallet-en.svg";
+import {
+  NETWORK,
+  carryAfter,
+  clockText,
+  crossedReward,
+  formatCode,
+  nextReward,
+  readyOptions,
+  tone,
+  type Platform,
+  type RewardOption,
+  type TapResult,
+  type WebApi,
+  type WebCard,
+  type WebState,
+} from "../../lib/webcard";
+
+export type Lang = "sv" | "en";
+
+// ── Texter ──────────────────────────────────────────────────────────────
+type Widen<T> = {
+  [K in keyof T]: T[K] extends (...args: infer A) => string
+    ? (...args: A) => string
+    : T[K] extends string
+      ? string
+      : T[K];
+};
+const SV = {
+  startTitle: (name: string | null) => (name ? `Samla stämplar hos ${name}` : "Din stämpel väntar"),
+  startBody: "Ta stämpeln här direkt – ingen app behövs.",
+  startWallet: "Kortet kan sparas i Google Wallet och uppdateras av sig självt.",
+  startButton: "Ta stämpeln",
+  cookie:
+    "Vi sparar ett anonymt id i en kaka i den här webbläsaren så att kortet känns igen nästa gång.",
+  privacy: "Integritetspolicy",
+  or: "eller",
+  app: "Hämta TapPass-appen",
+  openApp: "Jag har redan appen — öppna",
+  appHint: "Hellre en app?",
+  working: "Stämplar …",
+  stamped: (n: number) => (n === 2 ? "+2 stämplar" : "+1 stämpel"),
+  stampedAt: (name: string) => `hos ${name}`,
+  double: "Dubbelstämpel!",
+  quiet: "Lugn timme – dubbla stämplar",
+  daily: "Du har redan fått dagens stämpel här",
+  dailySub: "Välkommen tillbaka i morgon.",
+  cooldown: "Redan stämplad",
+  cooldownSub: (when: string) => `Nästa stämpel ${when}.`,
+  pending: "Du har en sparad belöning här",
+  pendingSub: "Lös in den innan du samlar nya stämplar.",
+  soon: (s: number, m: number) =>
+    s > 0 && s < 60
+      ? `om ${s} sek`
+      : m >= 60
+        ? `om ${Math.ceil(m / 60)} tim`
+        : m > 0
+          ? `om ${m} min`
+          : "strax",
+  unknown: "Stämpeln känns inte igen",
+  unknownSub: "Fråga personalen, eller försök igen.",
+  inactive: "Stället använder inte TapPass just nu",
+  sdmRequired: "Håll telefonen mot stämpeln i kassan",
+  sdmRequiredSub: "Stämpeln räknas bara när telefonen hålls mot den – en länk räcker inte.",
+  sdmInvalid: "Stämpeln kunde inte kontrolleras",
+  network: "Något gick fel",
+  networkSub: "Kontrollera uppkopplingen och försök igen.",
+  retry: "Försök igen",
+  of: "av",
+  next: (o: RewardOption) => `Nästa: ${o.text} vid ${o.at}`,
+  stores: (n: number) => `Gäller på ${n} ställen`,
+  bonus: "Dubbelstämpel aktiv",
+  ready: "Belöning klar",
+  saved: "Sparad belöning",
+  choose: "Välj belöning",
+  redeemNow: "Lös in nu",
+  notNow: "Inte nu",
+  keepCollecting: "Samla vidare",
+  showCode: "Visa sifferkod i stället",
+  tapToRedeem: "Håll telefonen mot stämpeln i kassan och tryck Lös in.",
+  cancelSaved: "Ångra – samla vidare",
+  confirmTitle: (r: string) => `Lös in ${r}?`,
+  confirmBody: "Gör det vid kassan – personalen ser bekräftelsen på din skärm.",
+  confirm: "Lös in",
+  cancel: "Avbryt",
+  redeemed: "Inlöst!",
+  redeemedAt: (t: string) => `kl. ${t}`,
+  now: "Nu",
+  showStaff: "Visa skärmen för personalen.",
+  carry: (n: number) =>
+    n === 1 ? "Kortet börjar om på 1 stämpel." : `Kortet börjar om på ${n} stämplar.`,
+  already: "Belöningen är redan inlöst",
+  alreadySub: "Personalen har redan löst in den med koden.",
+  done: "Klar",
+  codeTitle: "Visa koden för personalen",
+  codeBody: "Personalen skriver in koden i TapPass-panelen. Skärmen ändras när den är inlöst.",
+  waiting: "Väntar på personalen …",
+  back: "Tillbaka",
+  wrongTag: (expected?: string) =>
+    expected ? `Fel stämpel – använd ${expected}-stämpeln.` : "Fel stämpel.",
+  redeemFailed: "Det gick inte att lösa in just nu. Försök igen eller visa sifferkoden.",
+  chooseFirst: "Välj vilken belöning du vill lösa in.",
+  walletAdded: "Kortet i din Google Wallet uppdateras av sig självt.",
+  walletAdd: "Spara kortet – det uppdateras av sig självt när du stämplar.",
+  walletFailed: "Det gick inte att spara kortet i Google Wallet just nu.",
+  walletAlt: "Lägg till i Google Wallet",
+  noCard: "Inget kort här ännu",
+  noCardSub: "Håll telefonen mot TapPass-stämpeln i kassan för att börja samla.",
+  footer: "TapPass är en produkt från Folde.AI AB",
+};
+type Copy = Widen<typeof SV>;
+const EN: Copy = {
+  startTitle: (name: string | null) =>
+    name ? `Collect stamps at ${name}` : "Your stamp is waiting",
+  startBody: "Take the stamp right here – no app needed.",
+  startWallet: "You can save the card in Google Wallet and it updates by itself.",
+  startButton: "Take the stamp",
+  cookie:
+    "We store an anonymous ID in a cookie in this browser so your card is recognised next time.",
+  privacy: "Privacy policy",
+  or: "or",
+  app: "Get the TapPass app",
+  openApp: "I already have the app — open it",
+  appHint: "Prefer an app?",
+  working: "Stamping …",
+  stamped: (n: number) => (n === 2 ? "+2 stamps" : "+1 stamp"),
+  stampedAt: (name: string) => `at ${name}`,
+  double: "Double stamp!",
+  quiet: "Quiet hour – double stamps",
+  daily: "You already got today's stamp here",
+  dailySub: "Welcome back tomorrow.",
+  cooldown: "Already stamped",
+  cooldownSub: (when: string) => `Next stamp ${when}.`,
+  pending: "You have a saved reward here",
+  pendingSub: "Redeem it before collecting new stamps.",
+  soon: (s: number, m: number) =>
+    s > 0 && s < 60
+      ? `in ${s} s`
+      : m >= 60
+        ? `in ${Math.ceil(m / 60)} h`
+        : m > 0
+          ? `in ${m} min`
+          : "soon",
+  unknown: "This stamp isn't recognised",
+  unknownSub: "Ask the staff, or try again.",
+  inactive: "This place doesn't use TapPass right now",
+  sdmRequired: "Hold your phone to the stamp at the counter",
+  sdmRequiredSub: "The stamp only counts when the phone touches it – a link is not enough.",
+  sdmInvalid: "The stamp couldn't be verified",
+  network: "Something went wrong",
+  networkSub: "Check your connection and try again.",
+  retry: "Try again",
+  of: "of",
+  next: (o: RewardOption) => `Next: ${o.text} at ${o.at}`,
+  stores: (n: number) => `Valid at ${n} places`,
+  bonus: "Double stamp active",
+  ready: "Reward ready",
+  saved: "Saved reward",
+  choose: "Choose a reward",
+  redeemNow: "Redeem now",
+  notNow: "Not now",
+  keepCollecting: "Keep collecting",
+  showCode: "Show a number code instead",
+  tapToRedeem: "Hold your phone to the stamp at the counter and tap Redeem.",
+  cancelSaved: "Undo – keep collecting",
+  confirmTitle: (r: string) => `Redeem ${r}?`,
+  confirmBody: "Do it at the counter – the staff see the confirmation on your screen.",
+  confirm: "Redeem",
+  cancel: "Cancel",
+  redeemed: "Redeemed!",
+  redeemedAt: (t: string) => `at ${t}`,
+  now: "Now",
+  showStaff: "Show the screen to the staff.",
+  carry: (n: number) =>
+    n === 1 ? "Your card starts over with 1 stamp." : `Your card starts over with ${n} stamps.`,
+  already: "The reward is already redeemed",
+  alreadySub: "The staff already redeemed it with the code.",
+  done: "Done",
+  codeTitle: "Show the code to the staff",
+  codeBody: "The staff enter the code in the TapPass panel. The screen changes when it's redeemed.",
+  waiting: "Waiting for the staff …",
+  back: "Back",
+  wrongTag: (expected?: string) =>
+    expected ? `Wrong stamp – use the ${expected} stamp.` : "Wrong stamp.",
+  redeemFailed: "Couldn't redeem right now. Try again or show the number code.",
+  chooseFirst: "Choose which reward to redeem.",
+  walletAdded: "The card in your Google Wallet updates by itself.",
+  walletAdd: "Save the card – it updates by itself when you collect stamps.",
+  walletFailed: "Couldn't save the card to Google Wallet right now.",
+  walletAlt: "Add to Google Wallet",
+  noCard: "No card here yet",
+  noCardSub: "Hold your phone to the TapPass stamp at the counter to start collecting.",
+  footer: "TapPass is a product from Folde.AI AB",
+};
+const COPY: Record<Lang, Copy> = { sv: SV, en: EN };
+
+// ── Ram ─────────────────────────────────────────────────────────────────
+export function WebShell({ lang, children }: { lang: Lang; children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen bg-[var(--espresso)] px-5 py-6 text-[var(--canvas)]">
+      <main className="mx-auto flex w-full max-w-md flex-col">
+        <a href="https://tappass.se" aria-label="TapPass">
+          <img src={wordmarkDark} alt="TapPass" className="h-9 w-auto" width={120} height={36} />
+        </a>
+        <div className="flex flex-1 flex-col py-6">{children}</div>
+        <p className="text-center text-xs text-[var(--canvas)]/50">
+          <a href="https://tappass.se" className="hover:text-[var(--lime)]">
+            {COPY[lang].footer}
+          </a>
+        </p>
+      </main>
+    </div>
+  );
+}
+
+// ── Stämplarna ──────────────────────────────────────────────────────────
+const COOKIE9 =
+  "M50.0 0.5L52.8 1.3L55.5 3.3L57.7 6.2L59.7 9.1L61.5 11.5L63.5 12.9L65.9 13.1L68.8 12.5L72.3 11.5L75.8 10.7L79.2 10.8L81.8 12.1L83.5 14.5L84.2 17.7L84.1 21.4L83.7 24.9L83.6 27.9L84.2 30.2L85.9 32.0L88.6 33.4L91.8 34.8L95.0 36.5L97.5 38.7L98.7 41.4L98.5 44.3L96.9 47.3L94.5 50.0L91.9 52.4L89.9 54.7L88.9 56.9L89.1 59.3L90.2 62.0L91.8 65.2L93.2 68.6L93.6 71.9L92.9 74.7L90.8 76.8L87.7 78.1L84.1 78.6L80.5 78.8L77.6 79.2L75.4 80.3L74.0 82.2L73.1 85.1L72.3 88.5L71.1 92.0L69.3 94.8L66.9 96.5L64.0 96.8L60.8 95.7L57.7 93.8L54.9 91.7L52.3 90.1L50.0 89.5L47.7 90.1L45.1 91.7L42.3 93.8L39.2 95.7L36.0 96.8L33.1 96.5L30.7 94.8L28.9 92.0L27.7 88.5L26.9 85.1L26.0 82.2L24.6 80.3L22.4 79.2L19.5 78.8L15.9 78.6L12.3 78.1L9.2 76.8L7.1 74.8L6.4 71.9L6.8 68.6L8.2 65.2L9.8 62.0L10.9 59.3L11.1 56.9L10.1 54.7L8.1 52.4L5.5 50.0L3.1 47.3L1.5 44.3L1.3 41.4L2.5 38.7L5.0 36.5L8.2 34.8L11.4 33.4L14.1 32.0L15.8 30.2L16.4 27.9L16.3 24.9L15.9 21.4L15.8 17.7L16.5 14.5L18.2 12.1L20.8 10.8L24.2 10.7L27.7 11.5L31.2 12.5L34.1 13.1L36.5 12.9L38.5 11.5L40.3 9.1L42.3 6.2L44.5 3.3L47.2 1.3Z";
+
+function StampGrid({ card, fresh }: { card: WebCard; fresh: number }) {
+  const t = tone(card.ink);
+  const needed = Math.max(1, card.needed);
+  const filled = Math.min(card.stamps, needed);
+  const cols = needed <= 6 ? needed : Math.ceil(needed / 2);
+  const tiers = new Set((card.tiers || []).map((x) => x.at));
+  return (
+    <div
+      className="mt-5 grid gap-2"
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+    >
+      {Array.from({ length: needed }, (_, i) => {
+        const on = i < filled;
+        const isNew = on && i >= filled - fresh;
+        const gift = !on && (tiers.has(i + 1) || i + 1 === needed);
+        return (
+          <div
+            key={i}
+            className="relative mx-auto aspect-square w-full max-w-[52px]"
+            style={
+              isNew
+                ? {
+                    animation: `tpw-pop 520ms cubic-bezier(.2,1.4,.4,1) ${(i - (filled - fresh)) * 140 + 150}ms both`,
+                  }
+                : undefined
+            }
+          >
+            <svg
+              viewBox="0 0 100 100"
+              className="absolute inset-0 h-full w-full"
+              aria-hidden="true"
+            >
+              <path d={COOKIE9} fill={on ? t.primary : t.deco} />
+            </svg>
+            {on ? (
+              <Check
+                className="absolute inset-0 m-auto h-1/2 w-1/2"
+                color="#FFFFFF"
+                strokeWidth={3}
+                aria-hidden="true"
+              />
+            ) : gift ? (
+              <Gift
+                className="absolute inset-0 m-auto h-[42%] w-[42%]"
+                color={t.primary}
+                strokeWidth={2.25}
+                aria-hidden="true"
+              />
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CardFace({ card, copy, fresh = 0 }: { card: WebCard; copy: Copy; fresh?: number }) {
+  const t = tone(card.ink);
+  const nxt = nextReward(card);
+  const meta = card.stores && card.stores.length > 1 ? copy.stores(card.stores.length) : card.area;
+  const bonus = card.bonusUntil && new Date(card.bonusUntil).getTime() > Date.now();
+  return (
+    <section
+      className="rounded-[28px] p-5 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.6)]"
+      style={{ background: t.container, color: t.onContainer }}
+      aria-label={card.name}
+    >
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-2xl font-semibold leading-tight">{card.name}</h2>
+          {meta ? (
+            <p className="truncate text-sm" style={{ color: t.muted }}>
+              {meta}
+            </p>
+          ) : null}
+        </div>
+        <p className="shrink-0 text-lg font-semibold" style={{ color: t.primary }}>
+          {Math.min(card.stamps, card.needed)}
+          <span className="text-sm font-medium" style={{ color: t.muted }}>
+            {" "}
+            {copy.of} {card.needed}
+          </span>
+        </p>
+      </div>
+      <StampGrid card={card} fresh={fresh} />
+      {bonus ? (
+        <p
+          className="mt-4 flex items-center gap-2 text-sm font-semibold"
+          style={{ color: t.primary }}
+        >
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> {copy.bonus}
+        </p>
+      ) : null}
+      {!card.pending && nxt && card.stamps < card.needed ? (
+        <p className="mt-4 text-sm" style={{ color: t.muted }}>
+          {copy.next(nxt)}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+// ── Händelsen (stämpel, väntetid, fel) ─────────────────────────────────────
+function EventBanner({
+  result,
+  card,
+  copy,
+}: {
+  result: TapResult | null | undefined;
+  card: WebCard | null;
+  copy: Copy;
+}) {
+  if (!result) return null;
+  let icon: ReactNode = <Clock className="h-5 w-5" aria-hidden="true" />;
+  let title = "";
+  let sub = "";
+  if (result.ok) {
+    const n = result.stamps_added === 2 ? 2 : 1;
+    return (
+      <div className="mb-5 flex items-center gap-4" role="status" aria-live="polite">
+        <div
+          className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-xl font-semibold text-[var(--primary-foreground)]"
+          style={{ animation: "tpw-pop 520ms cubic-bezier(.2,1.4,.4,1) both" }}
+        >
+          +{n}
+        </div>
+        <div>
+          <p className="text-xl font-semibold leading-tight">{copy.stamped(n)}</p>
+          <p className="text-sm text-[var(--canvas)]/70">
+            {copy.stampedAt(result.place?.name || card?.name || "")}
+            {result.quiet_applied
+              ? ` · ${copy.quiet}`
+              : result.bonus_applied
+                ? ` · ${copy.double}`
+                : ""}
+          </p>
+        </div>
+      </div>
+    );
+  }
+  switch (result.error) {
+    case "web_daily":
+      title = copy.daily;
+      sub = copy.dailySub;
+      break;
+    case "cooldown":
+      title = copy.cooldown;
+      sub = copy.cooldownSub(
+        copy.soon(result.retry_after_seconds ?? 0, result.retry_after_minutes ?? 0),
+      );
+      break;
+    case "pending_reward":
+      icon = <Gift className="h-5 w-5" aria-hidden="true" />;
+      title = copy.pending;
+      sub = copy.pendingSub;
+      break;
+    default:
+      return null;
+  }
+  return (
+    <div
+      className="mb-5 flex items-start gap-3 rounded-2xl border border-white/10 bg-[var(--espresso-mid)] p-4"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="mt-0.5 text-[var(--lime)]">{icon}</span>
+      <div>
+        <p className="font-semibold">{title}</p>
+        <p className="text-sm text-[var(--canvas)]/70">{sub}</p>
+      </div>
+    </div>
+  );
+}
+
+function ErrorView({
+  result,
+  copy,
+  onRetry,
+}: {
+  result: TapResult | null;
+  copy: Copy;
+  onRetry?: () => void;
+}) {
+  const e = result?.error;
+  const [title, sub] =
+    e === "unknown_tag"
+      ? [copy.unknown, copy.unknownSub]
+      : e === "inactive_cafe"
+        ? [copy.inactive, ""]
+        : e === "sdm_required"
+          ? [copy.sdmRequired, copy.sdmRequiredSub]
+          : e === "sdm_invalid"
+            ? [copy.sdmInvalid, copy.unknownSub]
+            : [copy.network, copy.networkSub];
+  return (
+    <div className="flex flex-1 flex-col justify-center" role="alert">
+      <h1 className="text-4xl font-semibold leading-tight">{title}</h1>
+      {sub ? <p className="mt-4 text-lg text-[var(--canvas)]/75">{sub}</p> : null}
+      {onRetry && (e === "network" || e === "sdm_invalid" || !e) ? (
+        <button type="button" onClick={onRetry} className={PRIMARY + " mt-8"}>
+          {copy.retry}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const lowerFirst = (s: string) =>
+  /^[A-ZÅÄÖ][a-zåäö]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+
+const PRIMARY =
+  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--lime)] px-5 py-3 text-center font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--lime-glow)] disabled:opacity-60";
+const DARK =
+  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--espresso)] px-5 py-3 text-center font-semibold text-[var(--canvas)] transition hover:opacity-90 disabled:opacity-60";
+const LINK = "text-sm font-medium underline decoration-current/40 underline-offset-4";
+
+// ── Belöningen ──────────────────────────────────────────────────────────
+function RewardPanel(props: {
+  card: WebCard;
+  copy: Copy;
+  canTap: boolean;
+  busy: boolean;
+  error: string | null;
+  onRedeem: (o: RewardOption) => void;
+  onCode: (o: RewardOption) => void;
+  onCancelSaved: () => void;
+  onDismiss?: () => void;
+  dismissLabel?: string;
+}) {
+  const { card, copy } = props;
+  const options = readyOptions(card);
+  const best = options.length ? options[options.length - 1].at : 0;
+  const keys = options.map((o) => o.at).join(",");
+  const [pick, setPick] = useState(best);
+  useEffect(() => {
+    setPick(best);
+  }, [keys, best]);
+  if (!options.length) return null;
+  const chosen = options.find((o) => o.at === pick) ?? options[options.length - 1];
+  const smallerSaved = card.pending && card.pendingTier != null && card.pendingTier < card.needed;
+  return (
+    <section
+      className="mt-4 rounded-[24px] bg-[var(--lime)] p-5 text-[var(--primary-foreground)]"
+      aria-live="polite"
+    >
+      <p className="label-eyebrow">{card.pending ? copy.saved : copy.ready}</p>
+      {options.length > 1 ? (
+        <fieldset className="mt-3">
+          <legend className="sr-only">{copy.choose}</legend>
+          <div className="grid gap-2">
+            {options.map((o) => (
+              <label
+                key={o.at}
+                className="flex cursor-pointer items-center gap-3 rounded-xl bg-white/45 px-4 py-3"
+              >
+                <input
+                  type="radio"
+                  name="reward"
+                  className="h-4 w-4 accent-[var(--espresso)]"
+                  checked={o.at === pick}
+                  onChange={() => setPick(o.at)}
+                />
+                <span className="text-base font-semibold leading-tight">{o.title}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <h2 className="mt-2 text-3xl font-semibold leading-tight">{chosen.title}</h2>
+      )}
+      {props.error ? (
+        <p className="mt-3 text-sm font-semibold" role="alert">
+          {props.error}
+        </p>
+      ) : null}
+      <div className="mt-5 grid gap-3">
+        {props.canTap ? (
+          <button
+            type="button"
+            className={DARK}
+            disabled={props.busy}
+            onClick={() => props.onRedeem(chosen)}
+          >
+            {props.busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
+            {copy.redeemNow}
+          </button>
+        ) : (
+          <p className="text-sm font-medium">{copy.tapToRedeem}</p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <button
+            type="button"
+            className={LINK}
+            disabled={props.busy}
+            onClick={() => props.onCode(chosen)}
+          >
+            {copy.showCode}
+          </button>
+          {smallerSaved ? (
+            <button
+              type="button"
+              className={LINK}
+              disabled={props.busy}
+              onClick={props.onCancelSaved}
+            >
+              {copy.cancelSaved}
+            </button>
+          ) : props.onDismiss ? (
+            <button type="button" className={LINK} onClick={props.onDismiss}>
+              {props.dismissLabel ?? copy.notNow}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ConfirmSheet({
+  option,
+  copy,
+  busy,
+  onConfirm,
+  onClose,
+}: {
+  option: RewardOption;
+  copy: Copy;
+  busy: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-3"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tpw-confirm"
+    >
+      <div
+        className="w-full max-w-md rounded-[28px] bg-[var(--canvas)] p-6 text-[var(--espresso)]"
+        style={{ animation: "tpw-up 260ms ease-out both" }}
+      >
+        <h2 id="tpw-confirm" className="text-2xl font-semibold leading-tight">
+          {copy.confirmTitle(lowerFirst(option.text))}
+        </h2>
+        <p className="mt-3 text-base text-[var(--espresso-soft)]">{copy.confirmBody}</p>
+        <div className="mt-6 grid gap-3">
+          <button type="button" className={PRIMARY} disabled={busy} onClick={onConfirm} autoFocus>
+            {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
+            {copy.confirm}
+          </button>
+          <button
+            type="button"
+            className="min-h-12 rounded-xl font-semibold"
+            disabled={busy}
+            onClick={onClose}
+          >
+            {copy.cancel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Inlöst: tydligt, levande (klockan tickar och ringarna rör sig) så att personalen ser att
+// det hände nu och inte är en skärmbild.
+function RedeemedView({
+  copy,
+  title,
+  place,
+  at,
+  carry,
+  already,
+  onDone,
+}: {
+  copy: Copy;
+  title: string;
+  place: string;
+  at: Date;
+  carry: number;
+  already: boolean;
+  onDone: () => void;
+}) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(new Date()), 1000);
+    const close = window.setTimeout(onDone, 5 * 60 * 1000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(close);
+    };
+  }, [onDone]);
+  return (
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-[var(--lime)] text-[var(--primary-foreground)]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tpw-done"
+    >
+      <div className="flex min-h-full flex-col items-center justify-center overflow-hidden px-6 py-10 text-center">
+        <div className="relative grid h-36 w-36 shrink-0 place-items-center">
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="absolute inset-0 rounded-full border-4 border-[var(--espresso)]/30"
+              style={{ animation: `tpw-ring 2.4s ease-out ${i * 0.8}s infinite` }}
+            />
+          ))}
+          <span
+            className="grid h-28 w-28 place-items-center rounded-full bg-[var(--espresso)]"
+            style={{ animation: "tpw-pop 600ms cubic-bezier(.2,1.4,.4,1) both" }}
+          >
+            <Check className="h-14 w-14" color="#CBEB57" strokeWidth={3} aria-hidden="true" />
+          </span>
+        </div>
+        <h1 id="tpw-done" className="mt-8 text-5xl font-semibold leading-none">
+          {already ? copy.already : copy.redeemed}
+        </h1>
+        <p className="mt-4 text-2xl font-semibold leading-tight">{title}</p>
+        <p className="mt-1 text-lg">
+          {place} · {copy.redeemedAt(clockText(at))}
+        </p>
+        <p
+          className="mt-6 rounded-full bg-[var(--espresso)] px-5 py-2 font-mono text-lg text-[var(--lime)]"
+          aria-live="off"
+        >
+          {copy.now} {clockText(now, true)}
+        </p>
+        <p className="mt-6 text-base font-medium">{already ? copy.alreadySub : copy.showStaff}</p>
+        {!already && carry > 0 ? <p className="mt-1 text-sm">{copy.carry(carry)}</p> : null}
+        <button
+          type="button"
+          onClick={onDone}
+          className="mt-10 min-h-12 w-full max-w-xs rounded-xl bg-[var(--espresso)] px-5 font-semibold text-[var(--canvas)]"
+        >
+          {copy.done}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CodeView({
+  copy,
+  code,
+  title,
+  smaller,
+  busy,
+  onBack,
+  onCancelSaved,
+}: {
+  copy: Copy;
+  code: string;
+  title: string;
+  smaller: boolean;
+  busy: boolean;
+  onBack: () => void;
+  onCancelSaved: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-40 overflow-y-auto bg-[var(--canvas)] text-[var(--espresso)]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tpw-code"
+    >
+      <div className="flex min-h-full flex-col items-center justify-center px-6 py-10 text-center">
+        <p id="tpw-code" className="label-eyebrow text-[var(--espresso-soft)]">
+          {copy.codeTitle}
+        </p>
+        <p className="mt-4 font-mono text-6xl font-bold tracking-wider">{formatCode(code)}</p>
+        <p className="mt-4 text-xl font-semibold">{title}</p>
+        <p className="mt-4 max-w-xs text-base text-[var(--espresso-soft)]">{copy.codeBody}</p>
+        <p className="mt-6 flex items-center gap-2 text-sm text-[var(--espresso-soft)]">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {copy.waiting}
+        </p>
+        <div className="mt-10 grid w-full max-w-xs gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="min-h-12 rounded-xl bg-[var(--espresso)] px-5 font-semibold text-[var(--canvas)]"
+          >
+            {copy.back}
+          </button>
+          {smaller ? (
+            <button
+              type="button"
+              onClick={onCancelSaved}
+              disabled={busy}
+              className="min-h-12 rounded-xl font-semibold"
+            >
+              {copy.cancelSaved}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GoogleWalletButton({
+  lang,
+  copy,
+  added,
+  onAdd,
+}: {
+  lang: Lang;
+  copy: Copy;
+  added: boolean;
+  onAdd: () => Promise<boolean>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="mt-6">
+      <button
+        type="button"
+        disabled={busy}
+        aria-label={copy.walletAlt}
+        className="block w-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] disabled:opacity-60"
+        onClick={async () => {
+          setBusy(true);
+          setFailed(false);
+          const ok = await onAdd();
+          if (!ok) {
+            setFailed(true);
+            setBusy(false);
+          }
+        }}
+      >
+        <img
+          src={lang === "en" ? googleWalletEn : googleWalletSv}
+          alt={copy.walletAlt}
+          className="mx-auto h-12 w-auto"
+        />
+      </button>
+      <p
+        className="mt-2 text-center text-sm text-[var(--canvas)]/65"
+        role={failed ? "alert" : undefined}
+      >
+        {failed ? copy.walletFailed : added ? copy.walletAdded : copy.walletAdd}
+      </p>
+    </div>
+  );
+}
+
+function Keyframes() {
+  return (
+    <style>{`
+      @keyframes tpw-pop { 0% { transform: scale(.2); opacity: 0 } 60% { transform: scale(1.12); opacity: 1 } 100% { transform: scale(1) } }
+      @keyframes tpw-ring { 0% { transform: scale(.75); opacity: .9 } 100% { transform: scale(2.1); opacity: 0 } }
+      @keyframes tpw-up { 0% { transform: translateY(24px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+    `}</style>
+  );
+}
+
+// ── Kortet med belöning, Wallet och appen ─────────────────────────────────
+type Done = { title: string; place: string; at: Date; carry: number; already: boolean };
+
+function CardScreen(props: {
+  api: WebApi;
+  lang: Lang;
+  platform: Platform;
+  state: WebState;
+  setState: (s: WebState) => void;
+  token: string | null; // läst stämpel: krävs för att lösa in med "Lös in nu"
+  event?: TapResult | null;
+  fresh?: number;
+  appLinks?: ReactNode;
+  walletTest: boolean;
+}) {
+  const { api, state, setState, token } = props;
+  const copy = COPY[props.lang];
+  const card = state.card as WebCard;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<RewardOption | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const [code, setCode] = useState<{ code: string; title: string; smaller: boolean } | null>(null);
+  const [hidden, setHidden] = useState(false);
+  const cancelling = useRef(false);
+
+  const errorText = (r: TapResult | null | undefined) =>
+    r?.error === "wrong_tag"
+      ? copy.wrongTag(r.expected)
+      : r?.error === "choose_reward"
+        ? copy.chooseFirst
+        : copy.redeemFailed;
+
+  const redeem = async (o: RewardOption) => {
+    setBusy(true);
+    setError(null);
+    const s = await api
+      .redeem(card.slug, token as string, card.pending || o.full ? null : o.at)
+      .catch(() => NETWORK);
+    setBusy(false);
+    setConfirm(null);
+    if (s.result?.ok) {
+      if (s.card) setState(s);
+      setDone({
+        title: s.result.reward || o.title,
+        place: card.name,
+        at: new Date(),
+        carry: s.result.carry_over ?? carryAfter(card.stamps, o.at),
+        already: !!s.result.already,
+      });
+    } else {
+      if (s.card) setState(s);
+      setError(errorText(s.result));
+    }
+  };
+
+  const showCode = async (o: RewardOption) => {
+    setBusy(true);
+    setError(null);
+    const s = await api.save(card.slug, card.pending || o.full ? null : o.at).catch(() => NETWORK);
+    setBusy(false);
+    if (s.result?.ok && s.result.code) {
+      if (s.card) setState(s);
+      const saved = s.card ?? card;
+      setCode({
+        code: s.result.code,
+        title: s.result.reward || o.title,
+        smaller: saved.pendingTier != null && saved.pendingTier < saved.needed,
+      });
+    } else {
+      setError(errorText(s.result));
+    }
+  };
+
+  const cancelSaved = async () => {
+    cancelling.current = true;
+    setBusy(true);
+    const s = await api.cancel(card.slug).catch(() => NETWORK);
+    setBusy(false);
+    if (s.card) setState(s);
+    setCode(null);
+    cancelling.current = false;
+  };
+
+  // Medan koden visas: personalen löser in i panelen → kortet har ingen sparad belöning längre
+  useEffect(() => {
+    if (!code) return;
+    let stop = false;
+    const started = Date.now();
+    const poll = async () => {
+      if (stop || Date.now() - started > 15 * 60 * 1000) return;
+      const s = await api.card(card.slug).catch(() => null);
+      if (stop) return;
+      if (s && s.ok !== false && s.card && !s.card.pending && !cancelling.current) {
+        setState(s);
+        setDone({
+          title: code.title,
+          place: card.name,
+          at: new Date(),
+          carry: s.card.stamps,
+          already: false,
+        });
+        setCode(null);
+        return;
+      }
+      window.setTimeout(poll, 2000);
+    };
+    const first = window.setTimeout(poll, 2000);
+    return () => {
+      stop = true;
+      window.clearTimeout(first);
+    };
+  }, [code, api, card.slug, card.name, setState]);
+
+  const onAddWallet = useCallback(async () => {
+    const r = await api
+      .google(card.slug)
+      .catch(() => ({ ok: false }) as { ok: boolean; saveUrl?: string });
+    if (r.ok && r.saveUrl) {
+      window.location.href = r.saveUrl;
+      return true;
+    }
+    return false;
+  }, [api, card.slug]);
+
+  const closeDone = useCallback(() => setDone(null), []);
+  const crossed = props.event?.ok ? crossedReward(card, props.event.stamps_added ?? 1) : null;
+  const showPanel = readyOptions(card).length > 0 && !hidden;
+
+  return (
+    <>
+      <Keyframes />
+      <EventBanner result={props.event} card={card} copy={copy} />
+      <CardFace card={card} copy={copy} fresh={props.fresh ?? 0} />
+      {showPanel ? (
+        <RewardPanel
+          card={card}
+          copy={copy}
+          canTap={!!token}
+          busy={busy}
+          error={error}
+          onRedeem={(o) => setConfirm(o)}
+          onCode={showCode}
+          onCancelSaved={cancelSaved}
+          onDismiss={() => setHidden(true)}
+          dismissLabel={crossed && !crossed.full ? copy.keepCollecting : copy.notNow}
+        />
+      ) : null}
+      {props.platform !== "ios" && (state.live?.google || props.walletTest) ? (
+        <GoogleWalletButton
+          lang={props.lang}
+          copy={copy}
+          added={state.wallet?.google ?? false}
+          onAdd={onAddWallet}
+        />
+      ) : null}
+      {props.appLinks}
+      {confirm ? (
+        <ConfirmSheet
+          option={confirm}
+          copy={copy}
+          busy={busy}
+          onConfirm={() => redeem(confirm)}
+          onClose={() => setConfirm(null)}
+        />
+      ) : null}
+      {code ? (
+        <CodeView
+          copy={copy}
+          code={code.code}
+          title={code.title}
+          smaller={code.smaller}
+          busy={busy}
+          onBack={() => setCode(null)}
+          onCancelSaved={cancelSaved}
+        />
+      ) : null}
+      {done ? <RedeemedView copy={copy} {...done} onDone={closeDone} /> : null}
+    </>
+  );
+}
+
+// ── tappass.se/t/<stämpel> ────────────────────────────────────────────────
+export function TapFlow(props: {
+  api: WebApi;
+  token: string;
+  lang: Lang;
+  platform: Platform;
+  cafeName: string | null;
+  appLinks: ReactNode;
+  walletTest: boolean;
+}) {
+  const copy = COPY[props.lang];
+  const [phase, setPhase] = useState<"loading" | "start" | "working" | "done" | "error">("loading");
+  const [state, setState] = useState<WebState | null>(null);
+  const [event, setEvent] = useState<TapResult | null>(null);
+  const once = useRef(false);
+
+  const run = useCallback(
+    async (start: boolean) => {
+      setPhase(start ? "working" : "loading");
+      const s = await props.api.tap(props.token, start).catch(() => NETWORK);
+      if (s.needsStart) {
+        setPhase("start");
+        return;
+      }
+      const r = s.result ?? (s.ok === false ? { ok: false, error: s.error } : null);
+      if (!s.card) {
+        setEvent(r);
+        setPhase("error");
+        return;
+      }
+      setEvent(r?.error === "replay" ? null : r);
+      setState(s);
+      setPhase("done");
+    },
+    [props.api, props.token],
+  );
+
+  // Stämpla först när sidan syns (inte vid förhandsrendering eller i en dold flik)
+  useEffect(() => {
+    if (once.current) return;
+    once.current = true;
+    const doc = document as Document & { prerendering?: boolean };
+    const go = () => {
+      void run(false);
+    };
+    if (doc.prerendering) {
+      document.addEventListener("prerenderingchange", go, { once: true });
+      return;
+    }
+    if (document.visibilityState === "visible") {
+      go();
+      return;
+    }
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", onVisible);
+      go();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+  }, [run]);
+
+  if (phase === "loading" || phase === "working") {
+    return (
+      <div
+        className="flex flex-1 flex-col items-center justify-center gap-4"
+        role="status"
+        aria-live="polite"
+      >
+        <Loader2 className="h-10 w-10 animate-spin text-[var(--lime)]" aria-hidden="true" />
+        {phase === "working" ? <p className="text-lg">{copy.working}</p> : null}
+      </div>
+    );
+  }
+  if (phase === "error")
+    return <ErrorView result={event} copy={copy} onRetry={() => void run(true)} />;
+  if (phase === "start") {
+    return (
+      <div className="flex flex-1 flex-col justify-center">
+        <p className="label-eyebrow text-[var(--lime)]">TAPPASS</p>
+        <h1 className="mt-4 text-5xl font-semibold leading-[1.04]">
+          {copy.startTitle(props.cafeName)}
+        </h1>
+        <p className="mt-5 text-lg leading-relaxed text-[var(--canvas)]/80">
+          {copy.startBody}
+          {props.platform !== "ios" && props.walletTest ? ` ${copy.startWallet}` : ""}
+        </p>
+        <button
+          type="button"
+          className={PRIMARY + " mt-8 glow-pulse"}
+          onClick={() => void run(true)}
+        >
+          {copy.startButton}
+        </button>
+        <p className="mt-4 text-xs leading-relaxed text-[var(--canvas)]/55">
+          {copy.cookie}{" "}
+          <a
+            href={props.lang === "en" ? "/privacy" : "/integritet"}
+            className="underline underline-offset-2 hover:text-[var(--lime)]"
+          >
+            {copy.privacy}
+          </a>
+        </p>
+        <div className="my-8 flex items-center gap-3 text-xs uppercase tracking-[0.15em] text-[var(--canvas)]/40">
+          <span className="h-px flex-1 bg-white/10" /> {copy.or}{" "}
+          <span className="h-px flex-1 bg-white/10" />
+        </div>
+        {props.appLinks}
+      </div>
+    );
+  }
+  return state ? (
+    <CardScreen
+      api={props.api}
+      lang={props.lang}
+      platform={props.platform}
+      state={state}
+      setState={setState}
+      token={props.token}
+      event={event}
+      fresh={event?.ok ? (event.stamps_added === 2 ? 2 : 1) : 0}
+      walletTest={props.walletTest}
+      appLinks={<div className="mt-8 border-t border-white/10 pt-6">{props.appLinks}</div>}
+    />
+  ) : null;
+}
+
+// ── tappass.se/kort/<ställe> (länken på Wallet-kortet) ─────────────────────
+export function CardFlow(props: {
+  api: WebApi;
+  slug: string;
+  lang: Lang;
+  platform: Platform;
+  walletTest: boolean;
+}) {
+  const copy = COPY[props.lang];
+  const [state, setState] = useState<WebState | null>(null);
+  const [failed, setFailed] = useState<TapResult | null>(null);
+  const load = useCallback(async () => {
+    setFailed(null);
+    const s = await props.api.card(props.slug).catch(() => NETWORK);
+    if (s.card) setState(s);
+    else setFailed({ ok: false, error: s.ok === true ? "no_card" : (s.error ?? "network") });
+  }, [props.api, props.slug]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (failed?.error === "no_card" || failed?.error === "not_found") {
+    return (
+      <div className="flex flex-1 flex-col justify-center">
+        <h1 className="text-4xl font-semibold leading-tight">{copy.noCard}</h1>
+        <p className="mt-4 text-lg text-[var(--canvas)]/75">{copy.noCardSub}</p>
+      </div>
+    );
+  }
+  if (failed) return <ErrorView result={failed} copy={copy} onRetry={() => void load()} />;
+  if (!state) {
+    return (
+      <div className="flex flex-1 items-center justify-center" role="status">
+        <Loader2 className="h-10 w-10 animate-spin text-[var(--lime)]" aria-hidden="true" />
+      </div>
+    );
+  }
+  return (
+    <CardScreen
+      api={props.api}
+      lang={props.lang}
+      platform={props.platform}
+      state={state}
+      setState={setState}
+      token={null}
+      walletTest={props.walletTest}
+    />
+  );
+}
+
+export function AppLinks(props: {
+  lang: Lang;
+  platform: Platform;
+  storeUrl: string;
+  openUrl: string | null;
+}) {
+  const copy = COPY[props.lang];
+  return (
+    <div className="grid gap-3 text-center">
+      <p className="text-sm text-[var(--canvas)]/60">{copy.appHint}</p>
+      <a
+        href={props.storeUrl}
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-white/15 px-5 py-3 font-semibold text-[var(--canvas)] transition hover:border-[var(--lime)]"
+      >
+        {copy.app}
+      </a>
+      {props.openUrl ? (
+        <a
+          href={props.openUrl}
+          className="text-sm font-medium text-[var(--canvas)]/70 underline decoration-[var(--lime)] underline-offset-4 hover:text-[var(--canvas)]"
+        >
+          {copy.openApp}
+        </a>
+      ) : null}
+    </div>
+  );
+}

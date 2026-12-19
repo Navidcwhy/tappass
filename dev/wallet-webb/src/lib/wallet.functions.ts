@@ -1,0 +1,173 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { WebState } from "./webcard";
+
+// Stämpelkortet på webben och i Google Wallet. Kunden känns igen på ett slumpat webb-id i en
+// kaka (tp_web, httpOnly) – aldrig namn, e-post eller telefon. Kakan går bara till tappass.se;
+// allt annat sker i Supabase (Edge Function "wallet" → SQL, samma regler som appen).
+// Inga nycklar här: funktionen är publik och webb-id:t är det enda som identifierar kortet.
+
+const API = "https://yaizagzyjfxvbqpknlsj.supabase.co/functions/v1/wallet";
+const COOKIE = "tp_web";
+const DEVICE = /^w_[a-f0-9]{32}$/;
+const MAX_AGE = 400 * 24 * 60 * 60; // högsta tillåtna i Chrome; förnyas vid varje användning
+
+// Svaret från Edge Function (bara JSON). Webbsidan får aldrig webb-id:t.
+type Answer = WebState & { saveUrl?: string; device?: string; slug?: string };
+const EMPTY = { google: false, apple: false };
+
+async function cookies() {
+  const { getCookie, setCookie } = await import("@tanstack/react-start/server");
+  return {
+    read(): string | null {
+      const value = getCookie(COOKIE);
+      return value && DEVICE.test(value) ? value : null;
+    },
+    remember(device: string) {
+      setCookie(COOKIE, device, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: MAX_AGE,
+      });
+    },
+  };
+}
+
+function newDevice(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return "w_" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function call(
+  path: string,
+  body: Record<string, string | number | boolean | null>,
+): Promise<Answer> {
+  try {
+    const res = await fetch(`${API}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => null)) as Answer | null;
+    if (!res.ok || !data)
+      return {
+        ok: false,
+        error: res.status === 400 ? "bad_input" : "network",
+        card: null,
+        wallet: EMPTY,
+      };
+    return { ...data, wallet: data.wallet ?? EMPTY, card: data.card ?? null };
+  } catch {
+    return { ok: false, error: "network", card: null, wallet: EMPTY };
+  }
+}
+
+const noCard: WebState = { ok: false, error: "no_card", card: null, wallet: EMPTY };
+
+// Bara det sidan behöver
+const state = (a: Answer): WebState => ({
+  ...(a.ok !== undefined ? { ok: a.ok } : {}),
+  ...(a.error ? { error: a.error } : {}),
+  ...(a.result ? { result: a.result } : {}),
+  card: a.card,
+  wallet: a.wallet,
+  live: { google: a.live?.google === true },
+});
+
+const slug = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9-]{0,59}$/);
+const tier = z.number().int().min(1).max(100).nullable();
+
+// Stämpla. Utan kaka stämplar vi bara när kunden själv tryckt "Ta stämpeln" (start), så att
+// länkförhandsvisningar och sökrobotar aldrig ger stämplar.
+export const webTap = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z.object({ token: z.string().trim().min(2).max(400), start: z.boolean() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const jar = await cookies();
+    let device = jar.read();
+    if (!device) {
+      if (!data.start) return { needsStart: true, card: null, wallet: EMPTY } as WebState;
+      device = newDevice();
+    }
+    const out = await call("/web/tap", { device, token: data.token });
+    // Kakan sparas när kunden finns i databasen (stämpel, väntetid, sparad belöning …)
+    if (out.card || out.result?.ok) jar.remember(device);
+    return state(out);
+  });
+
+export const webCard = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ slug }).parse(input))
+  .handler(async ({ data }) => {
+    const jar = await cookies();
+    const device = jar.read();
+    if (!device) return noCard;
+    jar.remember(device);
+    return state(await call("/web/card", { device, slug: data.slug }));
+  });
+
+export const webSave = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ slug, tier }).parse(input))
+  .handler(async ({ data }) => {
+    const device = (await cookies()).read();
+    if (!device) return noCard;
+    return state(await call("/web/save", { device, slug: data.slug, tier: data.tier }));
+  });
+
+export const webCancel = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ slug }).parse(input))
+  .handler(async ({ data }) => {
+    const device = (await cookies()).read();
+    if (!device) return noCard;
+    return state(await call("/web/cancel", { device, slug: data.slug }));
+  });
+
+export const webRedeem = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z.object({ slug, token: z.string().trim().min(2).max(400), tier }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const device = (await cookies()).read();
+    if (!device) return noCard;
+    return state(
+      await call("/web/redeem", { device, slug: data.slug, token: data.token, tier: data.tier }),
+    );
+  });
+
+export const webGoogle = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ slug }).parse(input))
+  .handler(async ({ data }) => {
+    const device = (await cookies()).read();
+    if (!device) return { ok: false, error: "no_card" };
+    const out = await call("/web/google", { device, slug: data.slug });
+    if (out.ok === true && typeof out.saveUrl === "string")
+      return { ok: true, saveUrl: out.saveUrl };
+    return { ok: false, error: out.error ?? "network" };
+  });
+
+// Länken "Öppna kortet" på Wallet-kortet: kopplar den här webbläsaren till kortet igen
+export const webBind = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        serial: z.string().regex(/^[a-f0-9]{32}$/i),
+        k: z.string().regex(/^[a-f0-9]{64}$/i),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const out = await call("/web/bind", {
+      serial: data.serial.toLowerCase(),
+      k: data.k.toLowerCase(),
+    });
+    if (out.ok !== true || typeof out.device !== "string" || !DEVICE.test(out.device))
+      return { ok: false, slug: "" };
+    (await cookies()).remember(out.device);
+    return { ok: true, slug: String(out.slug ?? "") };
+  });

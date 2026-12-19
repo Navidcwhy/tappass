@@ -1,0 +1,40 @@
+// Skärmbilder av webbkortet i olika lägen (390×844, som en vanlig telefon)
+import { chromium } from "playwright-core";
+const base = "http://127.0.0.1:5199/";
+const out = new URL("./shots", import.meta.url).pathname;
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+const errors = [];
+async function shot(name, hash, act) {
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(`${name}: ${m.text()}`); });
+  await page.goto(base + "#" + hash);
+  await page.waitForTimeout(700);
+  if (act) await act(page);
+  await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
+  const log = await page.evaluate(() => window.__log);
+  await page.close();
+  return log;
+}
+import { mkdirSync } from "node:fs"; mkdirSync(out, { recursive: true });
+const logs = {};
+logs.start = await shot("01-start", "s=start");
+logs.startTap = await shot("02-start-tapped", "s=start", async (p) => { await p.getByRole("button", { name: "Ta stämpeln" }).click(); await p.waitForTimeout(600); });
+logs.first = await shot("03-first", "s=first");
+logs.tier = await shot("04-tier", "s=tier");
+logs.full = await shot("05-full", "s=full");
+logs.confirm = await shot("06-confirm", "s=full", async (p) => { await p.getByRole("button", { name: "Lös in nu" }).click(); await p.waitForTimeout(400); });
+logs.redeemed = await shot("07-redeemed", "s=full", async (p) => { await p.getByRole("button", { name: "Lös in nu" }).click(); await p.getByRole("button", { name: "Lös in", exact: true }).click(); await p.waitForTimeout(900); });
+logs.code = await shot("08-code", "s=tier", async (p) => { await p.getByRole("button", { name: "Visa sifferkod i stället" }).click(); await p.waitForTimeout(500); });
+logs.daily = await shot("09-daily", "s=daily");
+logs.pending = await shot("10-pending", "s=pending");
+logs.card = await shot("11-card-page", "s=card");
+logs.unknown = await shot("12-unknown", "s=unknown");
+logs.ios = await shot("13-ios-start", "s=start&p=ios");
+logs.double = await shot("14-double", "s=double");
+logs.wrong = await shot("15-wrongtag", "s=full", async (p) => { await p.evaluate(() => {}); });
+logs.nocard = await shot("16-nocard", "s=nocard");
+await browser.close();
+console.log(JSON.stringify(logs, null, 1));
+console.log("FEL:", errors.length ? errors.join("\n") : "inga");
