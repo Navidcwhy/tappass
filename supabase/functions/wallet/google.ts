@@ -210,3 +210,168 @@ export async function saveUrl(cfg: GoogleCfg, objectId: string): Promise<string>
   });
   return `https://pay.google.com/gp/v/save/${jwt}`;
 }
+
+// ── Steg 2: riktiga kort (ett per kund och stämpelkort) ─────────────────
+// Klassen = stämpelkortet hos ett ställe (eller en kedja), objektet = kundens kort.
+// Utseendet räknas fram ur raden från load_wallet (samma som appen visar).
+
+export type Tier = { at: number; text: string };
+
+export type CardRow = {
+  cafe: {
+    id: string; slug: string; name: string; ink_color: string | null; stamps_needed: number;
+    reward_text: string | null; reward_short: string | null; reward_tiers: Tier[] | null;
+    website: string | null; area?: string | null;
+  };
+  stamps: number;
+  pending: boolean;
+  pending_tier: number | null;
+  pending_reward: string | null;
+};
+
+export type PassState = {
+  v: 1;
+  n: number;             // stämplar som visas (högst of)
+  of: number;
+  status: "collecting" | "tier" | "full" | "saved";
+  label: string;         // raden under stämplarna
+  value: string;
+  code: string | null;   // sparad kod (personalen kan skriva in den i panelen)
+  ready: string | null;  // belöningen som är klar, t.ex. "full:9" eller "tier:5"
+  notified?: string | null;
+};
+
+const REDEEM_HOW = "Håll telefonen mot TapPass-stämpeln i kassan och tryck Lös in. Visa sedan skärmen för personalen.";
+const REDEEM_HOW_EN = "Hold your phone to the TapPass stamp at the counter and tap Redeem. Then show the screen to the staff.";
+
+export function cardTiers(cafe: CardRow["cafe"]): Tier[] {
+  const seen = new Set<number>();
+  return (Array.isArray(cafe.reward_tiers) ? cafe.reward_tiers : [])
+    .filter((t) => t && Number.isInteger(t.at) && t.at > 0 && t.at < cafe.stamps_needed && typeof t.text === "string" && t.text.trim())
+    .filter((t) => (seen.has(t.at) ? false : (seen.add(t.at), true)))
+    .sort((a, b) => a.at - b.at);
+}
+
+export const formatCode = (c: string) => (/^\d{6}$/.test(c) ? `${c.slice(0, 3)} ${c.slice(3)}` : c);
+
+export function passState(row: CardRow, code: string | null): PassState {
+  const cafe = row.cafe;
+  const of = cafe.stamps_needed;
+  const stamps = Math.max(0, Number(row.stamps) || 0);
+  const n = Math.min(of, stamps);
+  const main = cafe.reward_short || cafe.reward_text || "Belöning";
+  const tiers = cardTiers(cafe);
+  const reached = tiers.filter((t) => t.at <= stamps).pop() ?? null;
+  const base = { v: 1 as const, n, of, code: row.pending ? code : null };
+  if (row.pending) {
+    return { ...base, status: "saved", label: "Sparad belöning", value: row.pending_reward || main, ready: null };
+  }
+  if (stamps >= of) return { ...base, status: "full", label: "Belöning klar", value: main, ready: `full:${of}` };
+  if (reached) return { ...base, status: "tier", label: "Belöning klar", value: reached.text, ready: `tier:${reached.at}` };
+  const next = tiers.find((t) => t.at > stamps) ?? { at: of, text: main };
+  return { ...base, status: "collecting", label: `Vid ${next.at}`, value: next.text, ready: null };
+}
+
+export const sameState = (a: Partial<PassState> | null | undefined, b: PassState) =>
+  !!a && a.v === b.v && a.n === b.n && a.of === b.of && a.status === b.status &&
+  a.label === b.label && a.value === b.value && (a.code ?? null) === b.code;
+
+export const classIdFor = (issuerId: string, cafeId: string) => `${issuerId}.card-${cafeId}`;
+export const objectIdFor = (issuerId: string, serial: string) => `${issuerId}.${serial}`;
+
+export function cardClass(cafe: CardRow["cafe"], classId: string, base: string) {
+  const t = tone(cafe.ink_color ?? "");
+  const main = cafe.reward_text || cafe.reward_short || "Belöning";
+  const rewards = [...cardTiers(cafe).map((x) => `${x.at} stämplar: ${x.text}`), `${cafe.stamps_needed} stämplar: ${main}`].join("\n");
+  const links = [{ id: "tappass", uri: "https://tappass.se", description: "TapPass" }];
+  if (cafe.website && /^https?:\/\/[^\s]+\.[^\s]+$/.test(cafe.website)) links.push({ id: "site", uri: cafe.website, description: cafe.name });
+  return {
+    id: classId,
+    issuerName: cafe.name,
+    programName: "Stämpelkort",
+    localizedProgramName: lang("Stämpelkort", "Stamp card"),
+    programLogo: {
+      sourceUri: { uri: `${base}/img/mark.png?s=660&bg=FFFFFF` },
+      contentDescription: lang("TapPass", "TapPass"),
+    },
+    hexBackgroundColor: t.primary,
+    countryCode: "SE",
+    reviewStatus: "UNDER_REVIEW",
+    multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
+    textModulesData: [
+      { id: "rewards", header: "Belöningar", body: rewards, localizedHeader: lang("Belöningar", "Rewards") },
+      {
+        id: "how",
+        header: "Så samlar du",
+        body: "Håll telefonen mot TapPass-stämpeln i kassan. Kortet här uppdateras av sig självt.",
+        localizedHeader: lang("Så samlar du", "How to collect"),
+        localizedBody: lang(
+          "Håll telefonen mot TapPass-stämpeln i kassan. Kortet här uppdateras av sig självt.",
+          "Hold your phone to the TapPass stamp at the counter. This card updates by itself.",
+        ),
+      },
+    ],
+    linksModuleData: { uris: links },
+  };
+}
+
+// Fälten som ändras när kunden stämplar eller löser in (PATCH skriver över just dessa)
+export function cardObjectFields(cafe: CardRow["cafe"], s: PassState, base: string) {
+  const texts: Record<string, unknown>[] = [];
+  if (s.code) {
+    texts.push({ id: "code", header: "Kod till personalen", body: formatCode(s.code),
+      localizedHeader: lang("Kod till personalen", "Code for the staff") });
+  }
+  if (s.status !== "collecting") {
+    texts.push({ id: "redeem", header: "Så löser du in", body: REDEEM_HOW,
+      localizedHeader: lang("Så löser du in", "How to redeem"), localizedBody: lang(REDEEM_HOW, REDEEM_HOW_EN) });
+  }
+  const ink = (cafe.ink_color ?? "#5D6B36").replace("#", "");
+  const t = cardTiers(cafe).map((x) => x.at).join(".") || "0";
+  return {
+    state: "ACTIVE",
+    loyaltyPoints: {
+      label: "Stämplar",
+      localizedLabel: lang("Stämplar", "Stamps"),
+      balance: { string: `${s.n} av ${s.of}` },
+    },
+    secondaryLoyaltyPoints: { label: s.label, balance: { string: s.value } },
+    heroImage: {
+      sourceUri: { uri: `${base}/img/stamps.png?ink=${ink}&n=${s.n}&of=${s.of}&t=${t}&w=1032&h=336` },
+      contentDescription: lang(`${s.n} av ${s.of} stämplar`, `${s.n} of ${s.of} stamps`),
+    },
+    textModulesData: texts,
+  };
+}
+
+export function cardObject(cafe: CardRow["cafe"], s: PassState, objectId: string, classId: string, base: string, openUrl: string) {
+  return {
+    id: objectId,
+    classId,
+    ...cardObjectFields(cafe, s, base),
+    linksModuleData: { uris: [{ id: "open", uri: openUrl, description: "Öppna kortet",
+      localizedDescription: lang("Öppna kortet", "Open the card") }] },
+  };
+}
+
+// Klassen skrivs bara om när något i den har ändrats (namn, färg, belöningar, länkar)
+export async function ensureClass(cfg: GoogleCfg, cls: ReturnType<typeof cardClass>) {
+  const got = await gapi(cfg, "GET", `/loyaltyClass/${id(cls.id)}`);
+  if (got.status === 404) return must(await gapi(cfg, "POST", "/loyaltyClass", cls), "class_insert");
+  const cur = must(got, "class_get");
+  const pick = (c: any) => JSON.stringify([
+    c.issuerName, c.hexBackgroundColor, c.programLogo?.sourceUri?.uri,
+    (c.textModulesData ?? []).map((t: any) => [t.id, t.header, t.body]),
+    (c.linksModuleData?.uris ?? []).map((u: any) => [u.id, u.uri, u.description]),
+  ]);
+  if (pick(cur) === pick(cls)) return cur;
+  return must(await gapi(cfg, "PUT", `/loyaltyClass/${id(cls.id)}`, cls), "class_update");
+}
+
+// PATCH av kundens kort; finns objektet inte (404) skapas det.
+export async function writeObject(cfg: GoogleCfg, obj: ReturnType<typeof cardObject>) {
+  const { id: objectId, classId: _c, linksModuleData: _l, ...fields } = obj;
+  const r = await gapi(cfg, "PATCH", `/loyaltyObject/${id(objectId)}`, fields);
+  if (r.status === 404) return must(await gapi(cfg, "POST", "/loyaltyObject", obj), "object_insert");
+  return must(r, "object_patch");
+}
