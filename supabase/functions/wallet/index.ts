@@ -1,10 +1,12 @@
-// TapPass Wallet (Edge Function "wallet"): nycklar, kortbilder och Google Wallet.
-// Steg 1 (test): /keys, /img/*, /apple/cert, /spike/google/*. Inga sidor i HTML – Supabase visar HTML som text.
+// TapPass Wallet (Edge Function "wallet"): nycklar, kortbilder, Google Wallet och webbens API.
+// GET: /keys, /img/*, /apple/cert, /spike/google/* (test). POST: /web/* (anropas av tappass.se:s
+// serverfunktioner med kundens webb-id). Inga sidor i HTML – Supabase visar HTML som text.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
-import { ensurePublic, keyPair, publicKeyFingerprint } from "./keys.ts";
+import { ensurePublic, keyPair, publicKeyFingerprint, settings } from "./keys.ts";
 import * as g from "./google.ts";
 import { markPng, stampsPng } from "./draw.ts";
 import { fromB64url, storeCertificate } from "./apple.ts";
+import { BadInput, handleWeb } from "./web.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const BASE = `${SUPABASE_URL}/functions/v1/wallet`;
@@ -98,7 +100,24 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^.*?\/wallet(?=\/|$)/, "") || "/";
   try {
-    if (req.method !== "GET") return text("Bara GET just nu", 405);
+    if (req.method === "POST" && path.startsWith("/web/")) {
+      const raw = await req.text();
+      if (raw.length > 4000) return json({ ok: false, error: "too_large" }, 413);
+      let body: Record<string, unknown>;
+      try { body = JSON.parse(raw || "{}"); } catch { return json({ ok: false, error: "bad_json" }, 400); }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "bad_json" }, 400);
+      try {
+        const out = await handleWeb({
+          sb, base: BASE, google: () => g.config(sb),
+          live: async () => ({ google: (await settings(sb)).google_wallet_live === "1" }),
+        }, path, body);
+        return out ? json(out) : json({ ok: false, error: "not_found" }, 404);
+      } catch (e) {
+        if (e instanceof BadInput) return json({ ok: false, error: "bad_input", field: e.message }, 400);
+        throw e;
+      }
+    }
+    if (req.method !== "GET") return text("Bara GET och POST /web/*", 405);
 
     if (path === "/") return json({ ok: true, service: "TapPass Wallet" });
 
