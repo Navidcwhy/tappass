@@ -1,5 +1,5 @@
 // TapPass Wallet (Edge Function "wallet"): nycklar, kortbilder, Google Wallet, Apple Wallet och webbens API.
-// GET: /keys, /img/*, /apple/cert, /apple/pass/*, /spike/google/* (test). POST: /web/* (anropas av
+// GET: /keys, /img/*, /apple/cert, /apple/pass/*. POST: /web/* (anropas av
 // tappass.se:s serverfunktioner med kundens webb-id). /apple/v1/*: Apples webbtjänst (appleweb.ts).
 // Inga sidor i HTML – Supabase visar HTML som text.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
@@ -43,63 +43,6 @@ const int = (v: string | null, lo: number, hi: number, dflt: number) => {
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
 };
 const hexParam = (v: string | null, dflt: string | null) => (v && /^[0-9a-f]{6}$/i.test(v) ? `#${v}` : dflt);
-
-async function loadCafe(slug: string): Promise<g.Cafe> {
-  const { data, error } = await sb
-    .from("cafes")
-    .select("slug,name,ink_color,stamps_needed,reward_text,reward_short,reward_tiers,website")
-    .eq("slug", slug)
-    .single();
-  if (error || !data) throw new Error(`cafe_missing: ${slug}`);
-  return data as g.Cafe;
-}
-
-// ── Test: ett kort för Brasserie Jernet i Google Wallet ─────────────────
-async function spikeGoogle(path: string): Promise<Response> {
-  const cfg = await g.config(sb);
-  if (!cfg) return text("Google Wallet är inte uppsatt än: utgivar-ID och tjänstekonto saknas.", 503);
-  const cafe = await loadCafe("jernet");
-  const classId = `${cfg.issuerId}.spike_jernet_1`;
-  const objectId = `${cfg.issuerId}.spike_kort_1`;
-
-  if (path === "/spike/google" || path === "/spike/google/save") {
-    await g.upsertClass(cfg, g.loyaltyClass(cafe, classId, BASE));
-    if (!(await g.getObject(cfg, objectId))) await g.insertObject(cfg, g.loyaltyObject(cafe, objectId, classId, 0, BASE));
-    return Response.redirect(await g.saveUrl(cfg, objectId), 302);
-  }
-
-  const obj = await g.getObject(cfg, objectId);
-  if (!obj) return text("Testkortet finns inte än. Öppna /spike/google först.", 404);
-  const now = Number.parseInt(String(obj.loyaltyPoints?.balance?.string ?? "0"), 10) || 0;
-  const total = cafe.stamps_needed;
-
-  if (path === "/spike/google/info") return json(obj);
-
-  let next = now;
-  if (path === "/spike/google/stamp") next = now >= total ? 0 : now + 1;
-  else if (path === "/spike/google/reset") next = 0;
-  else return text("Hittades inte", 404);
-
-  const fresh = g.loyaltyObject(cafe, objectId, classId, next, BASE);
-  await g.patchObject(cfg, objectId, {
-    loyaltyPoints: fresh.loyaltyPoints,
-    secondaryLoyaltyPoints: fresh.secondaryLoyaltyPoints,
-    heroImage: fresh.heroImage,
-  });
-
-  let note = "";
-  if (path === "/spike/google/stamp") {
-    const tier = g.tiersOf(cafe).find((t) => t.at === next);
-    const msg = next === total
-      ? ["Belöning klar!", `${cafe.reward_short || cafe.reward_text} hos ${cafe.name}. Visa kortet i kassan.`]
-      : tier ? [`${tier.text} klar!`, `Du har ${next} stämplar hos ${cafe.name}.`] : null;
-    if (msg) {
-      const r = await g.notify(cfg, objectId, msg[0], msg[1]);
-      note = r.status < 300 ? `\nAvisering skickad: ${msg[0]}` : `\nAviseringen gick inte (${r.status}).`;
-    }
-  }
-  return text(`Testkortet har nu ${next} av ${total} stämplar.${note}\nGoogle Wallet uppdaterar kortet inom någon minut.`);
-}
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
@@ -176,17 +119,6 @@ Deno.serve(async (req) => {
         return text(`Certifikatet sparades inte: ${(e as Error).message}`, 422);
       }
     }
-
-    // Kontroll av APNs-anslutningen: en push till en påhittad token. 400 BadDeviceToken betyder att
-    // Apple godtog klientcertifikatet; ett anslutningsfel betyder att push inte fungerar.
-    if (path === "/apple/push-check") {
-      const cfg = await apple();
-      if (!cfg) return text("Apple Wallet är inte uppsatt.", 503);
-      const [r] = await push(cfg, ["0".repeat(64)]);
-      return json({ status: r.status, reason: r.reason ?? null });
-    }
-
-    if (path.startsWith("/spike/google")) return await spikeGoogle(path);
 
     return text("Hittades inte", 404);
   } catch (e) {
