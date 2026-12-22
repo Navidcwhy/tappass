@@ -359,7 +359,11 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
   - **Fingeravtryck efter v20:** wallet_card_state `a4cf681d…`, wallet_pass_bind `78ba4fac…`, wallet_pass_ensure `cd542c85…`, wallet_pass_synced `0e47c177…`, wallet_web_cancel `53ab3c58…`, wallet_web_card `cd0aebd3…`, wallet_web_redeem `7bc5c512…`, wallet_web_save `e0a40ea4…`, wallet_web_tap `71d0e3cc…`. Kärnfunktionerna (tap_token, tap_token_core, redeem_by_tap, load_wallet, save_reward, current_saved_code, cancel_saved_reward) var orörda.
 - **Nästa:**
   - Test på Samsung i testläge. Bara kontot `navid.chowdhury0201@gmail.com` kan spara kort i demoläget. Navids telefon har appen, som tar tappass.se/t/-länkar och tapp på stämpeln, så "Öppna länkar som stöds" för TapPass stängs av under testet.
-  - Googles publiceringsansökan och sedan `google_wallet_live = '1'`.
+  - Googles publiceringsansökan skickades 2026-12-22 ca 18.15 på Navids ja (status In review, svar inom 2–3 dagar). Sedan `google_wallet_live = '1'`.
+    - Företagsprofilen fylldes i samma kväll: ny betalprofil för organisationen Folde.AI AB (Regnbågsvägen 5 B, 141 32 Huddinge, kontakt Navid Chowdhury; formuläret hade inget fält för organisationsnummer), appikonen som logga, MCC 5734 (7372 fanns inte), telefon +46 73 536 28 68, webbplats och supportsida tappass.se, e-post info@tappass.se. Profilen granskas av Google.
+    - Ansökans text: "Loyalty stamp cards for cafes and restaurants in Sweden. Customers tap an NFC stamp at the till, collect stamps on tappass.se and save the card to Google Wallet."
+    - Aktiva kortklasser publiceras direkt när åtkomsten ges, även testklasserna. Knappen på tappass.se styrs ändå av `google_wallet_live`.
+    - Konsolen öppnas i Navids Chrome med fel konto (`xdragondoomx@gmail.com`) och visar då en registreringssida; byt konto (adressen får `/u/1/`). Konsolen varnar för att kontot har en enda admin.
   - Apple-kortet (.pkpass, webbtjänst och push) testas på en iPhone.
   - Miyabis tagg skrivs om till en URL-record med slumpad kod.
 - **Supabase-viloläge (gratisplanen):** 2026-12-11 svarade projektet "hibernated and will wake on next supported request", och SQL via kopplingen gav lösenordsfel tills databasen vaknat.
