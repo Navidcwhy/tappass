@@ -53,7 +53,8 @@ supabase_migration_v17_dynamiska_taggar.sql # v17: dynamiska taggar (NTAG 424 DN
 supabase_migration_v18_kedjor.sql # v18: kedjekort och huvudkonto (cafes.is_chain/chain_id/own_card, stamps.place_id + trigger stamps_place, scope_places/scope_cards/card_of, merchant_chain/_overview/_view, admin_chain_*; 31 funktioner omskrivna efter v17-läget) (körd 2026-11-15 i SQL Editor; ingen kedja skapad än); README-v18-kedjor.md
 supabase_migration_v19_wallet_nycklar.sql # v19: Wallet steg 1 – wallet_settings (publika värden, RLS utan klientåtkomst) + wallet_secret/wallet_secret_init (Vault, bara service_role, bara namnen wallet_google_key/wallet_apple_key) (körd 2026-12-11 via apply_migration; testad i PGlite, 19 kontroller)
 supabase_migration_v20_wallet_kort.sql # v20: Wallet steg 2 – wallet_passes (ett Wallet-kort per kund, kort och plattform) och webbflödets SQL: wallet_web_tap/card/save/cancel/redeem, wallet_card_state, wallet_pass_ensure/bind/synced (bara service_role); dygnsgräns för stämplar på webben (körd 2026-12-16 via apply_migration; testad i PGlite, 115 kontroller)
-supabase/functions/wallet/   # Edge Function "wallet" (verify_jwt av, version 3 sedan 2026-12-16, /web/* för tappass.se), se avsnittet Wallet
+supabase_migration_v21_apple_wallet.sql # v21: Wallet steg 3 – wallet_apple_devices (iPhones som har kortet) och wallet_apple_pass/register/unregister/updated/tokens/drop_token (bara service_role), apple_wallet_live (körd 2026-12-22 via apply_migration; testad i PGlite, 26 kontroller)
+supabase/functions/wallet/   # Edge Function "wallet" (verify_jwt av, version 4 sedan 2026-12-22, /web/* för tappass.se, /apple/* för iPhone), se avsnittet Wallet
 plugins/
   withLaunchedFromHistoryFix.js # Android (native, kräver bygge): rensar gammal länk vid start från "senaste appar"
 src/
@@ -357,6 +358,17 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
   - **Testbutiken `tappass-test`** (3 stämplar, mindre belöning vid 2, 10 s väntetid, inte i hjulet) var aktiv 13.09–13.27 och syntes då i appens lista Ställen, eftersom `loadCafes` visar alla aktiva ställen. Den är avstängd (butik och tagg `active = false`, undantaget från dygnsgränsen borttaget). Dess 4 testkunder, 10 stämplar och 4 rader i `redemptions` ligger kvar och påverkar inte Miyabi eller Jernet.
   - **Paketuppdatering:** Lovables agent höjde själv `@lovable.dev/email-js` från 0.1.0 till 0.20.0 (beställningsmejlen) i utkastet, fast den ombads att inte ändra filer. `sendLovableEmail` tar samma fält i 0.20.0, och bygget går igenom. Uppdateringen publicerades med webbflödet. Beställningsmejlet är fortfarande inte provat med en riktig beställning.
   - **Fingeravtryck efter v20:** wallet_card_state `a4cf681d…`, wallet_pass_bind `78ba4fac…`, wallet_pass_ensure `cd542c85…`, wallet_pass_synced `0e47c177…`, wallet_web_cancel `53ab3c58…`, wallet_web_card `cd0aebd3…`, wallet_web_redeem `7bc5c512…`, wallet_web_save `e0a40ea4…`, wallet_web_tap `71d0e3cc…`. Kärnfunktionerna (tap_token, tap_token_core, redeem_by_tap, load_wallet, save_reward, current_saved_code, cancel_saved_reward) var orörda.
+- **Apple-kortet (steg 3, 2026-12-22):** servern är i produktion (v21 och funktionens version 4). Knappen ligger i Lovable-utkastet `drft_01mafdaeene7kt051mjex105k9` ("Apple Wallet: knapp i testläge och villkor") och är inte publicerad.
+  - **Kortet** (`applepass.ts`): storeCard med stämpelraden som strip, "4 av 9" överst, nästa belöning eller "Belöning klar" under och koden när en belöning är sparad. Signeras (PKCS #7, SHA-256) med Pass Type ID-certifikatet och WWDR. `sharingProhibited` är på.
+  - **Flödet:** `POST /web/apple` ger `passUrl` = `/apple/pass/<serial>?k=<nyckel>`, och Safari visar kortet med Lägg till.
+  - **Webbtjänsten** (`appleweb.ts`, `webServiceURL` = funktionens adress + `/apple`): registrera och avregistrera iPhone, lista ändrade kort, hämta senaste kortet (`If-Modified-Since` → 304), logg. Högst 10 iPhones per kort.
+  - **Push** (`syncApple` i `web.ts`): `wallet_passes.state.t` är ändringstiden i ms. Varje ändring ger en tom push via APNs med Pass Type ID-certifikatet som klientcertifikat (`Deno.createHttpClient`). 410 och `BadDeviceToken` tar bort registreringen. `GET /apple/push-check` skickar till en påhittad token; 400 `BadDeviceToken` 2026-12-22 visar att Apple godtar certifikatet från Supabase. Ta bort `push-check` vid nästa deploy.
+  - **Avisering** på låsskärmen när en belöning är klar (`changeMessage`), inte vid vanliga stämplar.
+  - **Samma lucka som Google:** en inlösen med kod i panelen skickar ingen push. Kortet rättas när kunden öppnar det, drar för att uppdatera eller stämplar nästa gång.
+  - **Knappen** visas bara på iPhone, i testläge (`?wallet=test`) eller när `wallet_settings.apple_wallet_live = '1'` (nu `'0'`). Den är en textknapp. Apple tillåter bara det officiella märket "Add to Apple Wallet", så det ska in innan knappen slås på för alla.
+  - **Villkoren** i utkastet (sv och en, 22 december 2026) beskriver Apple Wallet: Wallets id och aviseringsadress sparas tills kortet tas bort, och aviseringarna går via Apple.
+  - **Test:** 26 (SQL v21), 33 (kortet och signaturen, openssl), 38 (webbtjänsten och push, låtsas-APNs), 53 (webb-API:t, oförändrat) och 30 (sidorna). Ej testat: en riktig iPhone.
+  - **Fingeravtryck efter v21:** wallet_apple_drop_token `33309fad…`, wallet_apple_pass `0ed3595f…`, wallet_apple_register `09db3683…`, wallet_apple_tokens `a7f45121…`, wallet_apple_unregister `9aed16fe…`, wallet_apple_updated `8ef8bbca…`. v20:s funktioner var orörda.
 - **Nästa:**
   - Test på Samsung i testläge. Bara kontot `navid.chowdhury0201@gmail.com` kan spara kort i demoläget. Navids telefon har appen, som tar tappass.se/t/-länkar och tapp på stämpeln, så "Öppna länkar som stöds" för TapPass stängs av under testet.
   - Googles publiceringsansökan skickades 2026-12-22 ca 18.15 på Navids ja (status In review, svar inom 2–3 dagar). Sedan `google_wallet_live = '1'`.
@@ -364,7 +376,7 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
     - Ansökans text: "Loyalty stamp cards for cafes and restaurants in Sweden. Customers tap an NFC stamp at the till, collect stamps on tappass.se and save the card to Google Wallet."
     - Aktiva kortklasser publiceras direkt när åtkomsten ges, även testklasserna. Knappen på tappass.se styrs ändå av `google_wallet_live`.
     - Konsolen öppnas i Navids Chrome med fel konto (`xdragondoomx@gmail.com`) och visar då en registreringssida; byt konto (adressen får `/u/1/`). Konsolen varnar för att kontot har en enda admin.
-  - Apple-kortet (.pkpass, webbtjänst och push) testas på en iPhone.
+  - Apple-kortet testas på en iPhone (se Apple-kortet nedan). Navids fru testar.
   - Miyabis tagg skrivs om till en URL-record med slumpad kod.
 - **Supabase-viloläge (gratisplanen):** 2026-12-11 svarade projektet "hibernated and will wake on next supported request", och SQL via kopplingen gav lösenordsfel tills databasen vaknat.
   - 2026-12-16 ca 07.10–07.14 svarade hela API:t (REST och Edge Functions) med Cloudflare-fel 526 från `…hibernation-pool-eu-north-1.supabase.com`. Panelen visade Unhealthy.
@@ -372,6 +384,7 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
   - API-loggen (1 dygns lagring) visade ingen trafik från appen före det. Senaste stämplingen var Jernet 2026-11-25 och Miyabi 2026-11-23; inga stämplingar de senaste 7 dagarna.
   - 2026-12-19 kl. 01.09 stängdes databasen igen (PostgREST-loggen: "the database system is shutting down", sedan "Connection refused"), knappt tre dygn efter senaste aktiviteten. SQL via kopplingen gav lösenordsfel trots att projektet stod som ACTIVE_HEALTHY.
   - Databasen vaknade 2026-12-19 kl. 11.42, när Navid öppnade Supabase-panelen.
+  - 2026-12-22 ca 18.27 var databasen nere igen (`ECONNREFUSED`), tre dygn efter senaste aktiviteten. Den vaknade när panelen öppnades i Chrome.
   - Det här måste lösas: webbflödet är publicerat sedan 2026-12-19, och när databasen sover fungerar varken appen, webbkortet eller panelen. Alternativen är Pro-plan (inget viloläge) eller ett regelbundet anrop som håller projektet vaket. Navid har inte beslutat.
 
 ## Kända begränsningar

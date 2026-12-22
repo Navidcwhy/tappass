@@ -1,12 +1,15 @@
-// TapPass Wallet (Edge Function "wallet"): nycklar, kortbilder, Google Wallet och webbens API.
-// GET: /keys, /img/*, /apple/cert, /spike/google/* (test). POST: /web/* (anropas av tappass.se:s
-// serverfunktioner med kundens webb-id). Inga sidor i HTML – Supabase visar HTML som text.
+// TapPass Wallet (Edge Function "wallet"): nycklar, kortbilder, Google Wallet, Apple Wallet och webbens API.
+// GET: /keys, /img/*, /apple/cert, /apple/pass/*, /spike/google/* (test). POST: /web/* (anropas av
+// tappass.se:s serverfunktioner med kundens webb-id). /apple/v1/*: Apples webbtjänst (appleweb.ts).
+// Inga sidor i HTML – Supabase visar HTML som text.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { ensurePublic, keyPair, publicKeyFingerprint, settings } from "./keys.ts";
 import * as g from "./google.ts";
 import { markPng, stampsPng } from "./draw.ts";
 import { fromB64url, storeCertificate } from "./apple.ts";
 import { BadInput, handleWeb } from "./web.ts";
+import { appleConfig, push } from "./applepass.ts";
+import { handleApple } from "./appleweb.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const BASE = `${SUPABASE_URL}/functions/v1/wallet`;
@@ -20,6 +23,8 @@ function serviceKey(): string {
 }
 
 const sb = createClient(SUPABASE_URL, serviceKey(), { auth: { persistSession: false, autoRefreshToken: false } });
+
+const apple = () => appleConfig(sb);
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data, null, 2), {
@@ -108,14 +113,21 @@ Deno.serve(async (req) => {
       if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "bad_json" }, 400);
       try {
         const out = await handleWeb({
-          sb, base: BASE, google: () => g.config(sb),
-          live: async () => ({ google: (await settings(sb)).google_wallet_live === "1" }),
+          sb, base: BASE, google: () => g.config(sb), apple, push,
+          live: async () => {
+            const s = await settings(sb);
+            return { google: s.google_wallet_live === "1", apple: s.apple_wallet_live === "1" };
+          },
         }, path, body);
         return out ? json(out) : json({ ok: false, error: "not_found" }, 404);
       } catch (e) {
         if (e instanceof BadInput) return json({ ok: false, error: "bad_input", field: e.message }, 400);
         throw e;
       }
+    }
+    if (path.startsWith("/apple/pass/") || path.startsWith("/apple/v1/")) {
+      const res = await handleApple({ sb, base: BASE, apple }, req, path, url);
+      if (res) return res;
     }
     if (req.method !== "GET") return text("Bara GET och POST /web/*", 405);
 
@@ -163,6 +175,15 @@ Deno.serve(async (req) => {
       } catch (e) {
         return text(`Certifikatet sparades inte: ${(e as Error).message}`, 422);
       }
+    }
+
+    // Kontroll av APNs-anslutningen: en push till en påhittad token. 400 BadDeviceToken betyder att
+    // Apple godtog klientcertifikatet; ett anslutningsfel betyder att push inte fungerar.
+    if (path === "/apple/push-check") {
+      const cfg = await apple();
+      if (!cfg) return text("Apple Wallet är inte uppsatt.", 503);
+      const [r] = await push(cfg, ["0".repeat(64)]);
+      return json({ status: r.status, reason: r.reason ?? null });
     }
 
     if (path.startsWith("/spike/google")) return await spikeGoogle(path);

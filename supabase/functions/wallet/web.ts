@@ -3,6 +3,7 @@
 // och svaren skalas ned till det webbsidan behöver.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import * as g from "./google.ts";
+import type { AppleCfg, PushResult } from "./applepass.ts";
 
 const DEVICE = /^w_[a-f0-9]{32}$/;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -22,7 +23,9 @@ export type Deps = {
   sb: SupabaseClient;
   base: string;                                  // Edge Functionens adress (bilderna)
   google: () => Promise<g.GoogleCfg | null>;
-  live: () => Promise<{ google: boolean }>;      // knappen visas för alla (Google har godkänt utgivaren)
+  apple?: () => Promise<AppleCfg | null>;
+  push?: (cfg: AppleCfg, tokens: string[]) => Promise<PushResult[]>;
+  live: () => Promise<{ google: boolean; apple?: boolean }>;   // knapparna visas för alla
 };
 
 export class BadInput extends Error {}
@@ -76,13 +79,13 @@ export function webResult(r: Record<string, unknown> | undefined | null) {
   return out;
 }
 
-export function webState(s: State, sync: string[] = [], live = { google: false }) {
+export function webState(s: State, sync: string[] = [], live: { google: boolean; apple?: boolean } = { google: false }) {
   const passes = Array.isArray(s.passes) ? s.passes : [];
   return {
     ...(s.result ? { result: webResult(s.result) } : {}),
     card: webCard(s.card, s.code),
     wallet: { google: passes.some((p) => p.platform === "google"), apple: passes.some((p) => p.platform === "apple") },
-    live,
+    live: { google: !!live.google, apple: !!live.apple },
     ...(sync.length ? { sync } : {}),
   };
 }
@@ -95,7 +98,8 @@ export async function syncPasses(d: Deps, s: State): Promise<string[]> {
   const want = g.passState(s.card, s.code);
   const out: string[] = [];
   for (const p of s.passes) {
-    if (p.platform !== "google") continue;            // Apple Wallet: nästa steg
+    if (p.platform === "apple") { out.push(await syncApple(d, p, want)); continue; }
+    if (p.platform !== "google") continue;
     if (g.sameState(p.state, want)) { out.push("google:same"); continue; }
     try {
       const cfg = await d.google();
@@ -119,6 +123,30 @@ export async function syncPasses(d: Deps, s: State): Promise<string[]> {
     }
   }
   return out;
+}
+
+// Apple: läget sparas med tidsstämpel (t) och iPhonerna som har kortet får en tom push.
+// De hämtar sedan kortet från webbtjänsten (/apple/v1/passes/…), som bygger det ur kortet nu.
+export async function syncApple(d: Deps, p: Pass, want: g.PassState): Promise<string> {
+  if (g.sameState(p.state, want)) return "apple:same";
+  try {
+    await rpc(d.sb, "wallet_pass_synced", { p_serial: p.serial, p_state: { ...want, t: Date.now() } });
+    const tokens = await rpc<string[]>(d.sb, "wallet_apple_tokens", { p_serial: p.serial });
+    if (!tokens?.length) return "apple:updated";
+    const cfg = d.apple ? await d.apple() : null;
+    if (!cfg || !d.push) return "apple:no_config";
+    const res = await d.push(cfg, tokens);
+    for (const r of res) {
+      if (r.status === 410 || (r.status === 400 && r.reason === "BadDeviceToken")) {
+        await rpc(d.sb, "wallet_apple_drop_token", { p_push: r.token });
+      }
+    }
+    const okCount = res.filter((r) => r.status === 200).length;
+    return okCount === res.length ? "apple:pushed" : `apple:push_${res.map((r) => r.status).join(",")}`;
+  } catch (e) {
+    console.error("apple sync", p.serial.slice(0, 6), e);
+    return "apple:failed";
+  }
 }
 
 // ── Indata ─────────────────────────────────────────────────────────────
@@ -177,6 +205,20 @@ export async function handleWeb(d: Deps, path: string, body: Record<string, unkn
       const prev = e.passes.find((p) => p.serial === e.serial)?.state;
       await rpc(d.sb, "wallet_pass_synced", { p_serial: e.serial, p_state: { ...want, notified: prev?.notified ?? want.ready } });
       return { ok: true, saveUrl: await g.saveUrl(cfg, objectId) };
+    }
+
+    case "/web/apple": {
+      const e = await rpc<State & { serial: string; auth_token: string; created: boolean }>(d.sb, "wallet_pass_ensure",
+        { p_device: device(), p_slug: slug(), p_platform: "apple" });
+      if (!e.ok || !e.card) return { ok: false, error: e.error ?? "no_card" };
+      const cfg = d.apple ? await d.apple() : null;
+      if (!cfg) return { ok: false, error: "not_configured" };
+      const want = g.passState(e.card, e.code);
+      const prev = e.passes.find((p) => p.serial === e.serial)?.state as (Partial<g.PassState> & { t?: number }) | undefined;
+      if (!g.sameState(prev, want) || !prev?.t) {
+        await rpc(d.sb, "wallet_pass_synced", { p_serial: e.serial, p_state: { ...want, t: Date.now() } });
+      }
+      return { ok: true, passUrl: `${d.base}/apple/pass/${e.serial}?k=${e.auth_token}` };
     }
 
     case "/web/bind": {

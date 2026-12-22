@@ -92,6 +92,14 @@ export async function keyPair(sb: SupabaseClient, p: Platform): Promise<CryptoKe
   return pairCache[p]!;
 }
 
+// Nyckeln som PEM, bara för APNs-anslutningen (klientcertifikatet). Lämnar aldrig funktionen.
+export async function secretPem(sb: SupabaseClient, p: Platform): Promise<string> {
+  await keyPair(sb, p);
+  const pem = await readSecret(sb, SECRET[p]);
+  if (!pem) throw new Error("vault_missing");
+  return pem;
+}
+
 // ── Publika delar ──────────────────────────────────────────────────────
 export async function googleCertificate(keys: CryptoKeyPair): Promise<string> {
   const cert = await x509.X509CertificateGenerator.createSelfSigned({
