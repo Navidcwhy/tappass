@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { WebState } from "./webcard";
 
-// Stämpelkortet på webben och i Google Wallet. Kunden känns igen på ett slumpat webb-id i en
+// Stämpelkortet på webben, i Google Wallet och i Apple Wallet. Kunden känns igen på ett slumpat webb-id i en
 // kaka (tp_web, httpOnly) – aldrig namn, e-post eller telefon. Kakan går bara till tappass.se;
 // allt annat sker i Supabase (Edge Function "wallet" → SQL, samma regler som appen).
 // Inga nycklar här: funktionen är publik och webb-id:t är det enda som identifierar kortet.
@@ -13,7 +13,7 @@ const DEVICE = /^w_[a-f0-9]{32}$/;
 const MAX_AGE = 400 * 24 * 60 * 60; // högsta tillåtna i Chrome; förnyas vid varje användning
 
 // Svaret från Edge Function (bara JSON). Webbsidan får aldrig webb-id:t.
-type Answer = WebState & { saveUrl?: string; device?: string; slug?: string };
+type Answer = WebState & { saveUrl?: string; passUrl?: string; device?: string; slug?: string };
 const EMPTY = { google: false, apple: false };
 
 async function cookies() {
@@ -73,7 +73,7 @@ const state = (a: Answer): WebState => ({
   ...(a.result ? { result: a.result } : {}),
   card: a.card,
   wallet: a.wallet,
-  live: { google: a.live?.google === true },
+  live: { google: a.live?.google === true, apple: a.live?.apple === true },
 });
 
 const slug = z
@@ -148,6 +148,18 @@ export const webGoogle = createServerFn({ method: "POST" })
     const out = await call("/web/google", { device, slug: data.slug });
     if (out.ok === true && typeof out.saveUrl === "string")
       return { ok: true, saveUrl: out.saveUrl };
+    return { ok: false, error: out.error ?? "network" };
+  });
+
+// Apple Wallet: länken till kundens kort (.pkpass). iPhonen visar kortet med knappen Lägg till.
+export const webApple = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ slug }).parse(input))
+  .handler(async ({ data }) => {
+    const device = (await cookies()).read();
+    if (!device) return { ok: false, error: "no_card" };
+    const out = await call("/web/apple", { device, slug: data.slug });
+    if (out.ok === true && typeof out.passUrl === "string" && out.passUrl.startsWith(`${API}/`))
+      return { ok: true, passUrl: out.passUrl };
     return { ok: false, error: out.error ?? "network" };
   });
 

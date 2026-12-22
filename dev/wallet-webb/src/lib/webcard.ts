@@ -52,7 +52,7 @@ export type WebState = {
   result?: TapResult | null;
   card: WebCard | null;
   wallet: { google: boolean; apple: boolean }; // kunden har ett Wallet-kort
-  live?: { google: boolean }; // knappen visas för alla (Google har godkänt)
+  live?: { google: boolean; apple?: boolean }; // knapparna visas för alla
 };
 
 // Serverfunktionerna (src/lib/wallet.functions.ts) bakom ett gränssnitt, så att sidorna
@@ -64,6 +64,7 @@ export type WebApi = {
   cancel: (slug: string) => Promise<WebState>;
   redeem: (slug: string, token: string, tier: number | null) => Promise<WebState>;
   google: (slug: string) => Promise<{ ok: boolean; saveUrl?: string; error?: string }>;
+  apple: (slug: string) => Promise<{ ok: boolean; passUrl?: string; error?: string }>;
 };
 
 export const NETWORK: WebState = {
@@ -203,8 +204,8 @@ export type Platform = "android" | "ios" | "other";
 export const platformOf = (ua: string): Platform =>
   /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : "other";
 
-// Testläge för Google Wallet innan Google godkänt utgivaren: ?wallet=test slår på knappen i
-// den här webbläsaren, ?wallet=off stänger av den.
+// Testläge för Wallet-knapparna innan de är på för alla: ?wallet=test slår på dem i den här
+// webbläsaren (Google på Android och dator, Apple på iPhone), ?wallet=off stänger av dem.
 export function walletTestFlag(): boolean {
   try {
     const q = new URLSearchParams(window.location.search).get("wallet");

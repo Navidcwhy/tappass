@@ -10,10 +10,12 @@ const jernet = (stamps: number, extra: Partial<WebCard> = {}): WebCard => ({
   stamps, pending: false, pendingTier: null, pendingReward: null, code: null, bonusUntil: null, rewardsRedeemed: 0, savedKr: 0, stores: null,
   ...extra,
 });
-const st = (card: WebCard | null, result: WebState["result"] = null, google = false): WebState => ({ card, result, wallet: { google, apple: false }, live: { google: liveGoogle } });
+const st = (card: WebCard | null, result: WebState["result"] = null, google = false): WebState => ({ card, result, wallet: { google, apple: false }, live: { google: liveGoogle, apple: liveApple } });
 
 const scenario = new URLSearchParams(location.hash.slice(1)).get("s") ?? "start";
 const liveGoogle = new URLSearchParams(location.hash.slice(1)).get("l") !== "0";
+const liveApple = new URLSearchParams(location.hash.slice(1)).get("a") === "1";
+const appleFail = new URLSearchParams(location.hash.slice(1)).get("af") === "1";
 const platform = (new URLSearchParams(location.hash.slice(1)).get("p") ?? "android") as "android" | "ios" | "other";
 const log: string[] = [];
 (window as any).__log = log;
@@ -47,6 +49,7 @@ const api: WebApi = {
     const at = tier ?? 9; const carry = Math.max(0, card.stamps - at); card = jernet(carry);
     return st(card, { ok: true, reward: at === 3 ? "10 % på maten" : at === 5 ? "Gratis efterrätt" : "Gratis efterrätt + 15 % rabatt", carry_over: carry, stamps: carry }, true); },
   async google(slug) { log.push(`google ${slug}`); return { ok: true, saveUrl: "#saved" }; },
+  async apple(slug) { log.push(`apple ${slug}`); return appleFail ? { ok: false } : { ok: true, passUrl: "#pass" }; },
 };
 if (scenario === "card" || scenario === "nocard" || scenario === "code-redeemed") card = jernet(9);
 const appLinks = <AppLinks lang="sv" platform={platform} storeUrl="#store" openUrl={platform === "other" ? null : "#open"} />;

@@ -34,6 +34,7 @@ const SV = {
   startTitle: (name: string | null) => (name ? `Samla stämplar hos ${name}` : "Din stämpel väntar"),
   startBody: "Ta stämpeln här direkt – ingen app behövs.",
   startWallet: "Kortet kan sparas i Google Wallet och uppdateras av sig självt.",
+  startApple: "Kortet kan sparas i Apple Wallet och uppdateras av sig självt.",
   startButton: "Ta stämpeln",
   cookie:
     "Vi sparar ett anonymt id i en kaka i den här webbläsaren så att kortet känns igen nästa gång.",
@@ -108,6 +109,9 @@ const SV = {
   walletAdd: "Spara kortet – det uppdateras av sig självt när du stämplar.",
   walletFailed: "Det gick inte att spara kortet i Google Wallet just nu.",
   walletAlt: "Lägg till i Google Wallet",
+  appleAdded: "Kortet i Apple Wallet uppdateras av sig självt.",
+  appleFailed: "Det gick inte att hämta kortet till Apple Wallet just nu.",
+  appleAlt: "Lägg till i Apple Wallet",
   noCard: "Inget kort här ännu",
   noCardSub: "Håll telefonen mot TapPass-stämpeln i kassan för att börja samla.",
   footer: "TapPass är en produkt från Folde.AI AB",
@@ -118,6 +122,7 @@ const EN: Copy = {
     name ? `Collect stamps at ${name}` : "Your stamp is waiting",
   startBody: "Take the stamp right here – no app needed.",
   startWallet: "You can save the card in Google Wallet and it updates by itself.",
+  startApple: "You can save the card in Apple Wallet and it updates by itself.",
   startButton: "Take the stamp",
   cookie:
     "We store an anonymous ID in a cookie in this browser so your card is recognised next time.",
@@ -192,6 +197,9 @@ const EN: Copy = {
   walletAdd: "Save the card – it updates by itself when you collect stamps.",
   walletFailed: "Couldn't save the card to Google Wallet right now.",
   walletAlt: "Add to Google Wallet",
+  appleAdded: "The card in Apple Wallet updates by itself.",
+  appleFailed: "Couldn't get the card for Apple Wallet right now.",
+  appleAlt: "Add to Apple Wallet",
   noCard: "No card here yet",
   noCardSub: "Hold your phone to the TapPass stamp at the counter to start collecting.",
   footer: "TapPass is a product from Folde.AI AB",
@@ -768,6 +776,45 @@ function GoogleWalletButton({
   );
 }
 
+// Textknapp i testläget. Apples officiella märke ska in innan knappen visas för alla.
+function AppleWalletButton({
+  copy,
+  added,
+  onAdd,
+}: {
+  copy: Copy;
+  added: boolean;
+  onAdd: () => Promise<boolean>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="mt-6">
+      <button
+        type="button"
+        disabled={busy}
+        className="mx-auto flex min-h-12 items-center justify-center rounded-xl border border-white/30 bg-black px-6 py-3 font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] disabled:opacity-60"
+        onClick={async () => {
+          setBusy(true);
+          setFailed(false);
+          const ok = await onAdd();
+          if (!ok) setFailed(true);
+          // iPhonen visar kortet ovanpå sidan, så knappen ska gå att trycka på igen
+          setBusy(false);
+        }}
+      >
+        {copy.appleAlt}
+      </button>
+      <p
+        className="mt-2 text-center text-sm text-[var(--canvas)]/65"
+        role={failed ? "alert" : undefined}
+      >
+        {failed ? copy.appleFailed : added ? copy.appleAdded : copy.walletAdd}
+      </p>
+    </div>
+  );
+}
+
 function Keyframes() {
   return (
     <style>{`
@@ -903,6 +950,17 @@ function CardScreen(props: {
     return false;
   }, [api, card.slug]);
 
+  const onAddApple = useCallback(async () => {
+    const r = await api
+      .apple(card.slug)
+      .catch(() => ({ ok: false }) as { ok: boolean; passUrl?: string });
+    if (r.ok && r.passUrl) {
+      window.location.href = r.passUrl;
+      return true;
+    }
+    return false;
+  }, [api, card.slug]);
+
   const closeDone = useCallback(() => setDone(null), []);
   const crossed = props.event?.ok ? crossedReward(card, props.event.stamps_added ?? 1) : null;
   const showPanel = readyOptions(card).length > 0 && !hidden;
@@ -933,6 +991,9 @@ function CardScreen(props: {
           added={state.wallet?.google ?? false}
           onAdd={onAddWallet}
         />
+      ) : null}
+      {props.platform === "ios" && (state.live?.apple || props.walletTest) ? (
+        <AppleWalletButton copy={copy} added={state.wallet?.apple ?? false} onAdd={onAddApple} />
       ) : null}
       {props.appLinks}
       {confirm ? (
@@ -1044,7 +1105,9 @@ export function TapFlow(props: {
         </h1>
         <p className="mt-5 text-lg leading-relaxed text-[var(--canvas)]/80">
           {copy.startBody}
-          {props.platform !== "ios" && props.walletTest ? ` ${copy.startWallet}` : ""}
+          {props.walletTest
+            ? ` ${props.platform === "ios" ? copy.startApple : copy.startWallet}`
+            : ""}
         </p>
         <button
           type="button"

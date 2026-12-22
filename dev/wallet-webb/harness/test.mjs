@@ -105,6 +105,27 @@ p = await open("s=first&l=0");
 check("utan godkännande: ingen Google-knapp", (await p.getByRole("button", { name: "Lägg till i Google Wallet" }).count()) === 0);
 await p.close();
 
+// 9c. Apple Wallet
+const A = { name: "Lägg till i Apple Wallet" };
+p = await open("s=first&p=ios");
+check("iPhone utan påslagning: ingen Apple-knapp", (await p.getByRole("button", A).count()) === 0);
+await p.close();
+p = await open("s=first&p=ios&a=1");
+await p.getByRole("button", A).click();
+await p.waitForTimeout(400);
+check("Apple-knappen hämtar kortet", (await log(p)).includes("apple jernet") && (await p.evaluate(() => location.hash)) === "#pass");
+check("Apple-knappen går att trycka på igen", await p.getByRole("button", A).isEnabled());
+await p.screenshot({ path: "shots/apple.png" });
+await p.close();
+p = await open("s=first&p=ios&a=1&af=1");
+await p.getByRole("button", A).click();
+await p.waitForTimeout(400);
+check("Apple-fel visas", await p.getByText("Det gick inte att hämta kortet till Apple Wallet just nu.").isVisible());
+await p.close();
+p = await open("s=first&p=android&a=1");
+check("Android: ingen Apple-knapp", (await p.getByRole("button", A).count()) === 0);
+await p.close();
+
 // 10. Nätfel → försök igen
 p = await open("s=network");
 check("nätfel visas", await p.getByRole("heading", { name: "Något gick fel" }).isVisible());
