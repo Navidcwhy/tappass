@@ -1,0 +1,13 @@
+# TapPass
+
+> Digital stamp card for cafés and shops. Customers tap their phone on the stamp at the till — no POS integration and no app for the store. No app is needed for the customer either: the stamp card is saved in Google Wallet or Apple Wallet, or customers collect stamps in the free TapPass app. Cafés and shops get an NFC stamp and a web panel with statistics. Prices incl. VAT: 30-day free trial; Store 459 kr/month per location (367 kr excl. VAT); Chain from 2 locations 399/359/319 kr/month per location (2–4/5–9/10+); one-time start fee 200 kr per location (one fee for a whole chain), billed on the first invoice after the trial; no commitment.
+
+## Pages
+
+- [Home (English)](/en): Product overview, how TapPass works, merchant benefits, customer features, pricing, FAQ, and the free trial sign-up.
+- [Hem (Svenska)](/sv): Swedish version of the TapPass homepage with the same product information and ordering flow.
+
+## App
+
+- [TapPass in the App Store (iPhone)](https://apps.apple.com/se/app/tappass/id6786742127)
+- [TapPass on Google Play (Android)](https://play.google.com/store/apps/details?id=se.tappass.app)
