@@ -21,9 +21,18 @@ export function shouldAskWallet(status, ask, slug) {
 }
 export const askedFor = (ask, slug) => ({ off: !!(ask && ask.off), asked: [...((ask && ask.asked) || []).filter((s) => s !== slug), slug].slice(-200) });
 
+// Adressen som öppnas när kortet är skapat. Google: länken som sparar kortet. Apple kräver sin egen
+// inbyggda knapp i appar (PKAddPassButton, nytt butiksbygge), så på iPhone öppnas kortets sida på
+// tappass.se, där Apples officiella märke finns.
+export function walletOpenUrl(url) {
+  if (walletPlatform() !== "apple") return url;
+  const m = /\/apple\/pass\/([a-f0-9]{32})\?k=([a-f0-9]{64})$/i.exec(url || "");
+  return m ? "https://tappass.se/w/" + m[1] + "?k=" + m[2] : null;
+}
+
 export function walletAddError(error) {
   if (error === "not_live" || error === "not_configured") return "Det går inte att lägga till kortet just nu. Försök igen senare.";
   if (error === "no_card" || error === "not_found") return "Kortet hittades inte. Ta en stämpel och försök igen.";
-  if (error === "open") return walletName() + " gick inte att öppna på den här telefonen.";
+  if (error === "open") return (walletPlatform() === "apple" ? "Kortet" : walletName()) + " gick inte att öppna på den här telefonen.";
   return "Kontrollera uppkopplingen och försök igen.";
 }
