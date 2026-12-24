@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { WebShell, type Lang } from "../components/webcard/WebCard";
 import { webBind } from "../lib/wallet.functions";
+import { walletTestFlag } from "../lib/webcard";
 
 // Länken "Öppna kortet" i Google Wallet: tappass.se/w/<kort>?k=<nyckel>. Kopplar den här
 // webbläsaren till kortet (kakan) och visar kortet. Länken byts ut mot /kort/… direkt.
@@ -25,6 +26,7 @@ function BindPage() {
 
   useEffect(() => {
     setLang(window.localStorage.getItem("tappass.lang") === "en" ? "en" : "sv");
+    walletTestFlag(); // sparar testläget när länken flyttats från en annan webbläsare
     const k = new URLSearchParams(window.location.search).get("k") ?? "";
     if (!/^[a-f0-9]{32}$/i.test(serial) || !/^[a-f0-9]{64}$/i.test(k)) {
       setFailed(true);

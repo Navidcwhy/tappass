@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { CardFlow, WebShell, type Lang } from "../components/webcard/WebCard";
-import { platformOf, walletTestFlag, type Platform } from "../lib/webcard";
+import { inAppBrowser, platformOf, walletTestFlag, type Platform } from "../lib/webcard";
 import { webApi } from "../lib/webcard-api";
 
 // Kundens stämpelkort på webben (öppnas från länken "Öppna kortet" i Google Wallet).
@@ -23,9 +23,11 @@ function KortPage() {
   const [lang, setLang] = useState<Lang>("sv");
   const [platform, setPlatform] = useState<Platform | null>(null);
   const [walletTest, setWalletTest] = useState(false);
+  const [inApp, setInApp] = useState(false);
 
   useEffect(() => {
     setWalletTest(walletTestFlag());
+    setInApp(inAppBrowser(navigator.userAgent));
     setPlatform(platformOf(navigator.userAgent));
     setLang(window.localStorage.getItem("tappass.lang") === "en" ? "en" : "sv");
   }, []);
@@ -39,6 +41,7 @@ function KortPage() {
           lang={lang}
           platform={platform}
           walletTest={walletTest}
+          inApp={inApp}
         />
       ) : (
         <div className="flex flex-1 items-center justify-center" role="status">
