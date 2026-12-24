@@ -11,8 +11,8 @@ import { Icon } from "./src/lib/icons";
 import { useNfcStatus } from "./src/lib/useNfcStatus";
 import { initNfc, readToken, cancelNfc, setIosAlert, isCancelOrTimeout } from "./src/lib/nfc";
 import { splitTag, sunFromQuery } from "./src/lib/tagurl";
-import { tapToken, saveReward, loadWallet, loadCafes, wheelStatus, getAuthMethods, accountStatus, newDeviceId, birthdayStatus, inviteStatus, ackInvites } from "./src/lib/supabase";
-import { hasOnboarded, markOnboarded, getWheelCity, hasFirstStamp, markFirstStamp, getAccount, setAccount, clearAccount, accountHintDismissed, dismissAccountHint, inviteHintDismissed, dismissInviteHint } from "./src/lib/prefs";
+import { tapToken, saveReward, loadWallet, loadCafes, wheelStatus, getAuthMethods, accountStatus, newDeviceId, birthdayStatus, inviteStatus, ackInvites, walletAppStatus } from "./src/lib/supabase";
+import { hasOnboarded, markOnboarded, getWheelCity, hasFirstStamp, markFirstStamp, getAccount, setAccount, clearAccount, accountHintDismissed, dismissAccountHint, inviteHintDismissed, dismissInviteHint, getWalletAsk, setWalletAsk } from "./src/lib/prefs";
 import { readCache, writeCache } from "./src/lib/cache";
 import { expiryText, isActiveUntil, availableIn } from "./src/lib/wheel";
 import CardStack from "./src/components/CardStack";
@@ -37,6 +37,8 @@ import BirthdaySheet, { PINK } from "./src/components/BirthdaySheet";
 import { bannerText } from "./src/lib/birthday";
 import InviteSheet from "./src/components/InviteSheet";
 import MoveSheet from "./src/components/MoveSheet";
+import WalletSheet from "./src/components/WalletSheet";
+import { walletOffer, shouldAskWallet, askedFor } from "./src/lib/walletadd";
 import { MOVE_URL, moveCodeFromUrl } from "./src/lib/walletmove";
 import { INVITE_STAMPS, unseenText } from "./src/lib/invite";
 import StampSheet from "./src/components/StampSheet";
@@ -185,6 +187,12 @@ export default function App() {
   const [invite, setInviteState] = useState(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteHintOff, setInviteHintOff] = useState(true);
+  // Wallet som tillval (v23): vilka kort som kan läggas till i Google/Apple Wallet (null = inte
+  // hämtat), kortet vi frågar om just nu och kundens tidigare svar ({ off, asked }).
+  const [walletAdd, setWalletAdd] = useState(null);
+  const [walletAskSlug, setWalletAskSlug] = useState(null);
+  const walletAskRef = useRef(null);
+  const walletAskNextRef = useRef(null);   // kortet som nyss stämplades
   const inviteRef = useRef(null);
   const loadInviteRef = useRef(null);
   const walletRef = useRef(wallet);
@@ -279,6 +287,17 @@ export default function App() {
     setWallet(walletFromRows(rows));
   }, []);
 
+  // Wallet (v23): sena svar från ett tidigare id eller läge används inte
+  const walletAddSeq = useRef(0);
+  const loadWalletAdd = useCallback(async () => {
+    const seq = ++walletAddSeq.current;
+    const s = await walletAppStatus();
+    if (s.ok && seq === walletAddSeq.current) setWalletAdd(s);
+    return s;
+  }, []);
+  useEffect(() => { getWalletAsk().then((a) => { walletAskRef.current = a; }); }, []);
+  useEffect(() => { if (synced) loadWalletAdd(); }, [synced, loadWalletAdd]);
+
   // Konto (v14): vilka inloggningssätt servern slagit på (hämtas igen om det misslyckades)
   const authMethodsRef = useRef(null);
   const loadAuthMethods = useCallback(async () => {
@@ -309,12 +328,13 @@ export default function App() {
         if (!authMethodsRef.current) loadAuthMethods();
         loadBirthday();
         if (loadInviteRef.current) loadInviteRef.current();
+        loadWalletAdd();
       }
       if (last === "background" && next === "active") setSeasonRun((n) => n + 1);
       last = next;
     });
     return () => sub.remove();
-  }, [refreshWallet, loadWheel, loadAuthMethods, loadBirthday]);
+  }, [refreshWallet, loadWheel, loadAuthMethods, loadBirthday, loadWalletAdd]);
 
   // Nytt snurr vid midnatt: hämta läget när serverns nästa snurrtid passerats,
   // så att pricken på Hjul-fliken dyker upp även om appen står öppen.
@@ -509,6 +529,9 @@ export default function App() {
       setTimeout(() => setCelebrationId(card.slug), 700);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } else {
+      // v23: fråga om Wallet när arket stängts – inte samtidigt som välkomstbonusen
+      walletAskNextRef.current = inviteCheckRef.current ? null : card.slug;
+      setWalletAskSlug(null);
       // Vibrationen kommer från arket, i takt med att stämpeln slår ner.
       showStamp({ ...card, added, first, quiet: !!result.quiet_applied, levelUp,
         place: result.place && result.place.name ? result.place.name : null });   // v18: kedjans ställe
@@ -522,6 +545,26 @@ export default function App() {
     const t = setTimeout(() => loadInvite(), 300);
     return () => clearTimeout(t);
   }, [stampCard, celebrationId, loadInvite]);
+
+  // Wallet som tillval (v23): "Vill du ha kortet i Google Wallet också?" när stämpelarket stängts
+  // och inget annat är öppet. En gång per kort, aldrig mer efter "Nej tack".
+  const overlayOpen = !!(stampCard || celebrationId || rewardId || moveCode || showOnboarding || accountOpen || inviteOpen || birthdayOpen || rulesOpen);
+  useEffect(() => {
+    const slug = walletAskNextRef.current;
+    if (!slug || overlayOpen) return undefined;
+    walletAskNextRef.current = null;
+    let alive = true;
+    const t = setTimeout(async () => {
+      const ask = walletAskRef.current;
+      if (!ask || ask.off || ask.asked.includes(slug)) return;
+      const s = await loadWalletAdd();
+      if (!alive || !shouldAskWallet(s, ask, slug)) return;
+      walletAskRef.current = askedFor(ask, slug);
+      setWalletAsk(walletAskRef.current);
+      setWalletAskSlug(slug);
+    }, 500);
+    return () => { alive = false; clearTimeout(t); };
+  }, [overlayOpen, stampCard, loadWalletAdd]);
 
   // Ett fysiskt tryck kan nå appen två gånger (NFC-loopen + App Link-intentet,
   // eller en tagg som ligger kvar mot telefonen). Samma token inom 5 s ignoreras —
@@ -640,6 +683,8 @@ export default function App() {
     }
     loadBirthday();
     loadInvite();
+    setWalletAdd(null);
+    loadWalletAdd();
     const [rows] = await Promise.all([loadWallet(), loadWheel()]);
     if (rows) setWallet(walletFromRows(rows));
     setAccountEpoch((n) => n + 1);   // sparat-räknaren utgår från de nya korten (räknar inte upp)
@@ -664,7 +709,14 @@ export default function App() {
   };
 
   // v22: stämplar flyttade från Google/Apple Wallet
-  const onMoved = () => { refreshWallet(); loadInvite(); };
+  const onMoved = () => { refreshWallet(); loadInvite(); loadWalletAdd(); };
+  // v23: svar på frågan om Wallet
+  const onWalletOpened = () => { setWalletAskSlug(null); loadWalletAdd(); };
+  const onWalletNo = () => {
+    walletAskRef.current = { ...(walletAskRef.current || { asked: [] }), off: true };
+    setWalletAsk(walletAskRef.current);
+    setWalletAskSlug(null);
+  };
 
   const titles = { home: "Dina kort", wheel: "Dagens hjul", discover: "Ställen" };
   // Pricken på Hjul: oupphämtad vinst, eller ett snurr som faktiskt kan ge något i
@@ -743,7 +795,7 @@ export default function App() {
               onCloseRules={() => setRulesOpen(false)}
             />
           ) : (
-            <PlacesTab cafes={allCafes} wallet={wallet} quietKey={quietKey} onInvite={invite ? () => setInviteOpen(true) : null} />
+            <PlacesTab cafes={allCafes} wallet={wallet} quietKey={quietKey} onInvite={invite ? () => setInviteOpen(true) : null} walletAdd={walletAdd} onWalletOpened={onWalletOpened} />
           )}
         </Animated.ScrollView>
 
@@ -770,6 +822,7 @@ export default function App() {
           birthday={birthday} birthdayOn={birthdayOn} birthdayOffered={birthdayOffered} />
         <BirthdaySheet visible={birthdayOpen} status={birthday} cafes={allCafes} registerRedeem={registerRedeem} onChanged={loadBirthday} onClose={() => setBirthdayOpen(false)} />
         <MoveSheet code={moveCode} onMoved={onMoved} onClose={() => setMoveCode(null)} />
+        <WalletSheet card={walletAskSlug ? wallet[walletAskSlug] : null} onAdded={onWalletOpened} onNo={onWalletNo} onClose={() => setWalletAskSlug(null)} />
         <InviteSheet visible={inviteOpen} status={invite} onChanged={onInviteChanged} onClose={() => setInviteOpen(false)} />
       </SafeAreaView>
     </SafeAreaProvider>
@@ -972,7 +1025,7 @@ function DevSimulate({ cafes, onSimulate }) {
   );
 }
 
-function PlacesTab({ cafes, wallet, quietKey, onInvite }) {
+function PlacesTab({ cafes, wallet, quietKey, onInvite, walletAdd, onWalletOpened }) {
   const [q, setQ] = useState("");
   const [place, setPlace] = useState(null);   // v13: ställets sida (slug)
   const [type, setType] = useState(null);
@@ -1060,7 +1113,8 @@ function PlacesTab({ cafes, wallet, quietKey, onInvite }) {
         </View>
       </View>
 
-      <PlaceSheet cafe={place ? cafes.find((c) => c.slug === place) : null} card={place ? wallet[place] : null} onClose={() => setPlace(null)} />
+      <PlaceSheet cafe={place ? cafes.find((c) => c.slug === place) : null} card={place ? wallet[place] : null}
+        wallet={place ? walletOffer(walletAdd, place) : null} onWalletOpened={onWalletOpened} onClose={() => setPlace(null)} />
     </View>
   );
 }
