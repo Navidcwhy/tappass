@@ -81,7 +81,7 @@ src/
     logos.js                 # Butikens logga (v13): hämtas med cafe_logo när logo_version ändras, sparas i AsyncStorage (tappass.logo.<slug>), useLogo-hook
     chains.js                # Kedjekort (v18): placesWithChains (kedjan får sina ställen, ställen med delat kort göms under Ställen), storeFields, chainText ("Gäller på 3 ställen"), metaText (raden under namnet), searchText (sök på ställenas namn och områden)
     walletmove.js            # Flytten från Wallet (v22): moveCodeFromUrl (tappass://flytta/<32 hex>), texterna i MoveSheet, adressen tappass.se/flytta
-    walletadd.js             # Wallet som tillval (v23): walletPlatform/walletName, walletOffer ("add" | "added" | null), shouldAskWallet, felens texter
+    walletadd.js             # Wallet som tillval (v23): walletPlatform/walletName, walletOffer ("add" | "added" | null), shouldAskWallet, walletOpenUrl (iPhone: kortets sida på tappass.se), felens texter
     walletbadge.js           # Googles officiella knapp "Lägg till i Google Wallet" (SVG, får inte ändras)
     savings.js               # Sparat-räknaren (v10): savingsFields (load_wallet-raden), keepSavings (ett tapp behåller siffrorna), walletSavings (summa, per ställe, golv när värden saknas), formatKr ("1 245 kr" med hårda mellanslag)
     quiet.js                 # Lugna timmar: svensk klocka (Intl, Europe/Stockholm, faller tillbaka på telefonens tid), quietNow, schemat i klartext ("mån–fre 14–16")
@@ -95,7 +95,7 @@ src/
     InviteSheet.js           # Bjud in en vän (v16): din kod (skapas med invite_code, delas med Share), antal vänner som stämplat/väntar; för nya kunder "Har du fått en kod?" → invite_redeem (väntar på första stämpeln eller belönas direkt); sponsortext och länken "Fullständiga regler" (användarvillkoren § 7)
     MoveSheet.js             # Flytta från Wallet (v22): visar korten som följer med, "Flytta till appen" bekräftar (wallet_move_claim); öppnas av tappass://flytta/<kod>
     WalletSheet.js           # "Vill du ha kortet i Google Wallet också?" (v23) när stämpelarket stängts: en gång per kort, aldrig mer efter "Nej tack" (tappass.walletAsk)
-    WalletButton.js          # Knappen som skapar kortet (/app/google, /app/apple) och öppnar Wallet; används i WalletSheet och PlaceSheet
+    WalletButton.js          # Knappen som skapar kortet (/app/google, /app/apple). Android: Googles knapp öppnar Google Wallet. iPhone: "Fortsätt på tappass.se" öppnar kortets sida, där Apples märke finns. Används i WalletSheet och PlaceSheet
     PlaceSheet.js            # Ställets sida (v13), öppnas från Ställen: logga, öppet nu, beskrivning, belöning (+ mindre belöningar), lugna timmar, öppettider, adress → karta (Apple Kartor på iPhone, Google Maps annars), webbplats, Instagram, kundens kort och nivå
     LevelPill.js             # Stamgästnivån som märke i metallton (Brons/Silver/Guld) — bredvid namnet på kortet
     SavingsBanner.js         # Sparat-räknaren överst under Kort (v10): "Du har fått 7 belöningar" + SPARAT 245 kr (SPARAT MINST när några ställen saknar värde); tryck → per ställe. Ökar summan räknar den upp med "+39 kr" — först när kodrutan stängts (hold), aldrig vid första hämtningen (synced)
@@ -170,6 +170,8 @@ Nya butiker läggs in direkt i Supabase — inte i koden: `insert into cafes …
 Testbutiken Bryggans Bageri (`bryggan`) raderades 2026-11-15.
 
 **Testbygge från en Claude-session (molnet):** Expo-projektet saknar GitHub-koppling, så `build_run` i Expo-kopplingen ger "No repository found", och GitHub Actions-API:t är blockerat från sessionen. Fungerande väg: skapa en EAS-sandlåda (`sandbox_create`, Linux) → `git clone` repot (publikt) → `npm ci` → `npx eas-cli@latest build -p android --profile preview --non-interactive --no-wait` (sandlådan var inloggad som `tappass-org` t.o.m. 2026-11-04 — se nästa stycke) → stoppa sandlådan. Fungerar bara när Expos kö är kort: sandlådans tidsgräns räknas från skapandet, och vid ~45 min kö (kvällar svensk tid) stängs den direkt när den startar. Preview-bygget blir en APK på kanalen `preview` (första 2026-11-04) och kan inte installeras ovanpå Play-versionen (annan signering). **Bara JS-ändringar?** Hoppa över bygget: kör i samma sandlåda `npx eas-cli@latest update --channel preview --platform android --message "…" --non-interactive` (tar ~1 min, ingen kö) — preview-APK:n hämtar uppdateringen vid kallstart och visar den vid starten efter (gjort första gången 2026-11-04 för Dagens hjul). Samma kommando med `--channel production` når alla Play-användare och körs bara efter Navids uttryckliga godkännande.
+
+**OTA publicerad 2026-12-24 (21.55):** iPhone: knappen i appen öppnar kortets sida på tappass.se (Apple Wallet), och namnet är Apple Plånbok. Grupp `bfcec145-c78a-4332-bb81-421a6b30c652`, runtime 1.0.1, android + ios, commit `17b6873` (main efter PR #78). En halvfärdig variant med namnet Apple Wallet gick ut 21.47 (grupp `ce63a98d…`, commit `b1aa3ae`). Återställ med `eas update:republish` av gruppen `68071e52…`.
 
 **OTA publicerad 2026-12-24 (20.40):** Wallet som tillval i appen. Grupp `68071e52-0a42-433b-a607-9fa905923efe`, runtime 1.0.1, android + ios, commit `0ab422d` (main efter PR #75), via `workflow_run`. Svaret på `workflow_run` visade fel commit (`74f7d02`); `workflow_info` och uppdateringen själv visar rätt. Återställ till förra OTA:n med `eas update:republish` av gruppen `3a6d9bac…`.
 
@@ -379,7 +381,14 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
   - **Push** (`syncApple` i `web.ts`): `wallet_passes.state.t` är ändringstiden i ms. Varje ändring ger en tom push via APNs med Pass Type ID-certifikatet som klientcertifikat (`Deno.createHttpClient`). 410 och `BadDeviceToken` tar bort registreringen. Kontrollerat 2026-12-22 med en påhittad token: 400 `BadDeviceToken` visar att Apple godtar certifikatet från Supabase.
   - **Avisering** på låsskärmen när en belöning är klar (`changeMessage`), inte vid vanliga stämplar.
   - Inlösen med kod i panelen ger en push sedan v22 (`/sync`).
-  - **Knappen** visas bara på iPhone, i testläge (`?wallet=test`) eller när `wallet_settings.apple_wallet_live = '1'` (nu `'0'`). Den är en textknapp. Apple tillåter bara det officiella märket "Add to Apple Wallet", så det ska in innan knappen slås på för alla.
+  - **Knappen** visas bara på iPhone, när `wallet_settings.apple_wallet_live = '1'` (på sedan 2026-12-24) eller i testläge (`?wallet=test`).
+  - **På för alla sedan 2026-12-24 ca 21.58** (migrationen `apple_wallet_live_on`, stäng av med `'0'`), på Navids "Ja, publicera". tappass.se: utkastet `drft_01mamwra5tefjanak5cpm3ahx4`, projektets main `0be5944`, `deploy_project` `f9938c67…`, fyra filer.
+    - **Avtalet:** Apple Wallet Marketing Artwork License Agreement (EA0956) godkändes för Folde.AI AB 2026-12-24 på Navids ja. Märket får inte ritas om, tonas ner, animeras eller få effekter, och bara användas för våra egna kort. Varumärkesraden på engelska ska stå på sidan.
+    - **Filerna:** `src/assets/wallet/apple-wallet-sv.svg` och `-en.svg`, byte för byte Apples (SHA-256 `f5397184…` och `052b3b44…`). Paketet kräver inloggning på developer.apple.com, så Lovable och sandlådan kan inte hämta det.
+    - **Namnet:** Apples svenska märke säger "Lägg till i Apple Plånbok", som appen heter på svenska iPhones. Skriv därför Apple Plånbok i svensk text vid knappen.
+    - **Startsidan** på iPhone har märket: ett tryck ger stämpeln och öppnar kortet (`WALLET_START.apple = true`).
+    - **I appen** kräver Apple den inbyggda knappen `PKAddPassButton`, som behöver ett nytt butiksbygge. Tills dess öppnar appen kortets sida på tappass.se. Ta med den inbyggda knappen i nästa version.
+    - **Ej testat** på en riktig iPhone: märket på startsidan, vägen från appen och kortets nya design. Serverns svar är inte kontrollerat utifrån, bara inställningen i databasen.
   - **Villkoren** (sv och en, 22 december 2026) beskriver Apple Wallet: Wallets id och aviseringsadress sparas tills kortet tas bort, och aviseringarna går via Apple.
   - **Test:** 26 (SQL v21), 33 (kortet och signaturen, openssl), 38 (webbtjänsten och push, låtsas-APNs), 53 (webb-API:t, oförändrat) och 30 (sidorna).
   - **Riktig iPhone 2026-12-24:** kortet sparades i Apple Wallet via Safari på Navids frus iPhone, och telefonen registrerade sig hos webbtjänsten (201). Samma kväll uppdaterades kortet av sig självt till 2 av 3 efter nästa stämpel (push via APNs).
@@ -418,9 +427,8 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
   - **Fingeravtryck efter v23:** wallet_pass_ensure `c538b1ed…`, wallet_live `819105b5…`, wallet_app_status `9d99ff74…`, wallet_app_ensure `3e65ccc4…`.
   - **Funktionen version 7:** `/app/google` och `/app/apple`, och meddelandet "Belöning klar" tas bort från Google-kortet när belöningen är inlöst (`messages: []` i PATCH).
   - **Per ställe:** `<plattform>_wallet_live_<slug med _>` i `wallet_settings` går före `<plattform>_wallet_live`. För test av Apple i appen: `apple_wallet_live_tappass_test = '1'`.
-  - **iPhone** får inte frågan förrän `apple_wallet_live = '1'`. Byt först textknappen i `WalletButton.js` mot Apples officiella märke.
+  - **iPhone** får frågan sedan 2026-12-24 (`apple_wallet_live = '1'`).
   - **Test:** 28 (SQL), 74 + 34 + 40 (servern) och 31 + 18 (appen i webbläsare). Ej testat på en riktig telefon.
-  - Apples officiella märke och sedan `apple_wallet_live = '1'`.
   - Startsidan: riktiga skärmbilder av appen, Google Wallet och Apple Wallet sida vid sida (Navids önskemål 2026-12-21), när båda korten är testade.
   - Miyabis tagg skrivs om till en URL-record med slumpad kod.
 - **Supabase-viloläge (gratisplanen):** 2026-12-11 svarade projektet "hibernated and will wake on next supported request", och SQL via kopplingen gav lösenordsfel tills databasen vaknat.
