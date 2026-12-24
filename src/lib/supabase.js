@@ -385,6 +385,35 @@ export async function claimWalletMove(code, confirm) {
   } catch { return { ok: false, error: "network" }; }
 }
 
+// Wallet som tillval (v23): vilka kort som kan läggas till i Google/Apple Wallet.
+// Fel eller en server före v23 → { ok: false }, och då erbjuds inget.
+export async function walletAppStatus() {
+  try {
+    const { data, error } = await supabase.rpc("wallet_app_status", { p_device_id: await getDeviceId() });
+    if (error || !data || !data.ok) return { ok: false };
+    return data;
+  } catch { return { ok: false }; }
+}
+
+// Skapar kortet och ger länken som sparar det i telefonens Wallet. platform = "google" | "apple".
+// { ok, url } eller { ok: false, error: not_live | no_card | not_found | network … }
+export async function addToWallet(slug, platform) {
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, 15000);
+  try {
+    const res = await fetch(SUPABASE_URL + "/functions/v1/wallet/app/" + platform, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device: await getDeviceId(), slug }),
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    const data = await res.json();
+    if (data && data.ok && /^https:\/\//.test(data.url || "")) return { ok: true, url: data.url };
+    return { ok: false, error: (data && data.error) || "network" };
+  } catch { return { ok: false, error: "network" }; }
+  finally { clearTimeout(timer); }
+}
+
 export async function loadWallet() {
   const device_id = await getDeviceId();
   const { data, error } = await supabase.rpc("load_wallet", { p_device_id: device_id });

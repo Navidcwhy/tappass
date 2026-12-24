@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Modal, Pressable, Animated, Easing, ScrollView, Platform, Linking, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -10,6 +10,8 @@ import { levelFor, progressText } from "../lib/levels";
 import { metaText, chainText } from "../lib/chains";
 import CafeAvatar from "./CafeAvatar";
 import LevelPill from "./LevelPill";
+import WalletButton from "./WalletButton";
+import { walletName } from "../lib/walletadd";
 
 const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : "");
 
@@ -23,9 +25,11 @@ export function mapsUrl(cafe) {
 // webbplats och Instagram — plus belöningen, lugna timmar och kundens eget kort/nivå.
 //   cafe — ställe (normaliserat), null = stängd
 //   card — kundens kort hos stället, om det finns
-export default function PlaceSheet({ cafe, card, onClose }) {
+//   wallet — kortet i Google/Apple Wallet (v23): "add" | "added" | null (erbjuds inte)
+export default function PlaceSheet({ cafe, card, wallet, onWalletOpened, onClose }) {
   const insets = useSafeAreaInsets();
   const rise = useRef(new Animated.Value(0)).current;
+  const [again, setAgain] = useState(false);   // v23: kortet finns redan i Wallet, men kunden vill lägga till det igen
   const snap = useRef(cafe);
   if (cafe) snap.current = cafe;
   const c = cafe || snap.current;
@@ -34,6 +38,7 @@ export default function PlaceSheet({ cafe, card, onClose }) {
     if (!cafe) return;
     rise.setValue(0);
     Animated.timing(rise, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    setAgain(false);
   }, [cafe && cafe.slug]);
 
   if (!cafe || !c) return null;
@@ -116,6 +121,25 @@ export default function PlaceSheet({ cafe, card, onClose }) {
                   {card.pendingReward ? "Sparad belöning väntar på inlösen" : (card.stamps || 0) + " av " + card.needed + " stämplar"}
                   {visits > 0 ? " · " + progressText(visits) : ""}
                 </Text>
+              </View>
+            )}
+
+            {/* v23: kortet i telefonens Wallet, som tillval */}
+            {!!card && (wallet === "add" || again) && (
+              <View style={{ marginTop: 18 }}>
+                <WalletButton slug={card.slug} onOpened={onWalletOpened} />
+                <Text style={{ marginTop: 10, fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, color: T.inkSoft, textAlign: "center" }}>
+                  Du stämplar i appen som vanligt. Kortet i Wallet visar samma stämplar.
+                </Text>
+              </View>
+            )}
+            {!!card && wallet === "added" && !again && (
+              <View style={{ marginTop: 14, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                <Icon name="check" size={18} color={T.primary} strokeWidth={2.6} />
+                <Text style={{ fontFamily: FONT.medium, fontSize: 14, color: T.inkSoft }}>Finns i {walletName()}</Text>
+                <Pressable onPress={() => setAgain(true)} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 6, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: FONT.bold, fontSize: 14, color: T.primary }}>Lägg till igen</Text>
+                </Pressable>
               </View>
             )}
 

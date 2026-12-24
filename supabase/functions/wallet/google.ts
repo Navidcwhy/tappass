@@ -275,9 +275,10 @@ export async function ensureClass(cfg: GoogleCfg, cls: ReturnType<typeof cardCla
 }
 
 // PATCH av kundens kort; finns objektet inte (404) skapas det.
-export async function writeObject(cfg: GoogleCfg, obj: ReturnType<typeof cardObject>) {
+// clear: ta bort gamla meddelanden ("Belöning klar" ska inte ligga kvar när den är inlöst).
+export async function writeObject(cfg: GoogleCfg, obj: ReturnType<typeof cardObject>, clear = false) {
   const { id: objectId, classId: _c, linksModuleData: _l, ...fields } = obj;
-  const r = await gapi(cfg, "PATCH", `/loyaltyObject/${id(objectId)}`, fields);
+  const r = await gapi(cfg, "PATCH", `/loyaltyObject/${id(objectId)}`, clear ? { ...fields, messages: [] } : fields);
   if (r.status === 404) return must(await gapi(cfg, "POST", "/loyaltyObject", obj), "object_insert");
   return must(r, "object_patch");
 }

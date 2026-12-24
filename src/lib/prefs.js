@@ -86,3 +86,19 @@ export async function dismissInviteHint() {
   try { await AsyncStorage.setItem(INVITE_HINT_KEY, "1"); }
   catch {}
 }
+
+// Wallet som tillval (v23): frågan "Vill du ha kortet i Google Wallet också?" ställs en gång
+// per kort (asked) och aldrig mer efter "Nej tack" (off).
+const WALLET_ASK_KEY = "tappass.walletAsk";
+
+export async function getWalletAsk() {
+  try {
+    const a = JSON.parse((await AsyncStorage.getItem(WALLET_ASK_KEY)) || "{}");
+    return { off: !!a.off, asked: Array.isArray(a.asked) ? a.asked.filter((s) => typeof s === "string") : [] };
+  } catch { return { off: false, asked: [] }; }
+}
+
+export async function setWalletAsk(ask) {
+  try { await AsyncStorage.setItem(WALLET_ASK_KEY, JSON.stringify(ask)); }
+  catch {}
+}

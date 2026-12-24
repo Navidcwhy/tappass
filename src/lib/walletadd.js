@@ -1,0 +1,29 @@
+import { Platform } from "react-native";
+
+// Wallet som tillval i appen (v23): kunden samlar i appen och kan också ha kortet i
+// Google Wallet (Android) eller Apple Wallet (iPhone). Servern avgör om det erbjuds.
+
+export const walletPlatform = () => (Platform.OS === "ios" ? "apple" : "google");
+export const walletName = () => (walletPlatform() === "apple" ? "Apple Wallet" : "Google Wallet");
+
+// status = svaret från wallet_app_status: { ok, cards: { slug: { google, apple } } }
+// "add" = kan läggas till, "added" = finns redan, null = erbjuds inte (eller okänt)
+export function walletOffer(status, slug) {
+  const c = status && status.ok && status.cards ? status.cards[slug] : null;
+  const v = c ? c[walletPlatform()] : null;
+  return v === "add" || v === "added" ? v : null;
+}
+
+// Frågan efter en stämpel: en gång per kort, och aldrig mer efter "Nej tack".
+// ask = { off, asked: [slug] } från telefonen (null = inte läst än → fråga inte)
+export function shouldAskWallet(status, ask, slug) {
+  return !!ask && !ask.off && !ask.asked.includes(slug) && walletOffer(status, slug) === "add";
+}
+export const askedFor = (ask, slug) => ({ off: !!(ask && ask.off), asked: [...((ask && ask.asked) || []).filter((s) => s !== slug), slug].slice(-200) });
+
+export function walletAddError(error) {
+  if (error === "not_live" || error === "not_configured") return "Det går inte att lägga till kortet just nu. Försök igen senare.";
+  if (error === "no_card" || error === "not_found") return "Kortet hittades inte. Ta en stämpel och försök igen.";
+  if (error === "open") return walletName() + " gick inte att öppna på den här telefonen.";
+  return "Kontrollera uppkopplingen och försök igen.";
+}
