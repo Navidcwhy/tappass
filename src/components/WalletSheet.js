@@ -58,7 +58,7 @@ export default function WalletSheet({ card, onAdded, onNo, onClose }) {
               Vill du ha kortet i {walletName()} också?
             </Text>
             <Text style={{ marginTop: 8, marginBottom: 20, fontFamily: FONT.regular, fontSize: 16, lineHeight: 23, color: T.inkSoft, textAlign: "center" }}>
-              Du stämplar i appen som vanligt. Kortet i Wallet visar samma stämplar.
+              Du stämplar i appen som vanligt. Båda korten visar samma stämplar.
             </Text>
             <WalletButton slug={card.slug} onOpened={onAdded} />
             <Pressable onPress={onNo} accessibilityRole="button" style={({ pressed }) => ({ marginTop: 14, height: 52, borderRadius: 26, backgroundColor: T.container, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.88 : 1 })}>

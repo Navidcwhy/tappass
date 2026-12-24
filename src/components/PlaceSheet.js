@@ -129,7 +129,7 @@ export default function PlaceSheet({ cafe, card, wallet, onWalletOpened, onClose
               <View style={{ marginTop: 18 }}>
                 <WalletButton slug={card.slug} onOpened={onWalletOpened} />
                 <Text style={{ marginTop: 10, fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, color: T.inkSoft, textAlign: "center" }}>
-                  Du stämplar i appen som vanligt. Kortet i Wallet visar samma stämplar.
+                  Du stämplar i appen som vanligt. Båda korten visar samma stämplar.
                 </Text>
               </View>
             )}

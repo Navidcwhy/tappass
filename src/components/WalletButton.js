@@ -49,7 +49,7 @@ export default function WalletButton({ slug, onOpened }) {
       </Pressable>
       {apple && !busy && !error && (
         <Text style={{ marginTop: 10, fontFamily: FONT.regular, fontSize: 14, lineHeight: 20, color: T.inkSoft, textAlign: "center" }}>
-          Kortet öppnas i webbläsaren. Tryck på Lägg till i Apple Wallet där.
+          Kortet öppnas i webbläsaren. Tryck på Lägg till i Apple Plånbok där.
         </Text>
       )}
       {busy && (
