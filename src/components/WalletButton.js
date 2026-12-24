@@ -4,7 +4,7 @@ import { SvgXml } from "react-native-svg";
 import * as Haptics from "expo-haptics";
 import { T, FONT } from "../lib/theme";
 import { addToWallet } from "../lib/supabase";
-import { walletPlatform, walletAddError } from "../lib/walletadd";
+import { walletPlatform, walletName, walletAddError } from "../lib/walletadd";
 import { GOOGLE_WALLET_SV } from "../lib/walletbadge";
 
 // Knappen som lägger till kortet i telefonens Wallet (v23).
@@ -44,7 +44,12 @@ export default function WalletButton({ slug, onOpened }) {
           <SvgXml xml={GOOGLE_WALLET_SV.xml} width={GOOGLE_WALLET_SV.width} height={GOOGLE_WALLET_SV.height} />
         )}
       </Pressable>
-      {busy && <ActivityIndicator style={{ position: "absolute", top: 15 }} color={T.ink} />}
+      {busy && (
+        <View style={{ marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <ActivityIndicator size="small" color={T.inkMute} />
+          <Text accessibilityLiveRegion="polite" style={{ fontFamily: FONT.medium, fontSize: 14, lineHeight: 20, color: T.inkSoft }}>Öppnar {walletName()} …</Text>
+        </View>
+      )}
       {!!error && (
         <Text accessibilityLiveRegion="polite" style={{ marginTop: 10, fontFamily: FONT.medium, fontSize: 14, lineHeight: 20, color: T.errorText, textAlign: "center" }}>
           {walletAddError(error)}
