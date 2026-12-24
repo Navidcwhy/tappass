@@ -2,24 +2,14 @@
 // Tjänstekontots privata nyckel finns bara i Vault (se keys.ts).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { keyPair, settings } from "./keys.ts";
-import { tone } from "./tone.ts";
+import { initialOf } from "./draw.ts";
+import { FALLBACK_INK, tone } from "./tone.ts";
 
 const API = "https://walletobjects.googleapis.com/walletobjects/v1";
 const SCOPE = "https://www.googleapis.com/auth/wallet_object.issuer";
 const enc = new TextEncoder();
 
 export type GoogleCfg = { issuerId: string; email: string; key: CryptoKey; origins: string[] };
-
-export type Cafe = {
-  slug: string;
-  name: string;
-  ink_color: string | null;
-  stamps_needed: number;
-  reward_text: string | null;
-  reward_short: string | null;
-  reward_tiers: { at: number; text: string }[] | null;
-  website: string | null;
-};
 
 export async function config(sb: SupabaseClient): Promise<GoogleCfg | null> {
   const s = await settings(sb);
@@ -91,107 +81,7 @@ const lang = (sv: string, en: string) => ({
   translatedValues: [{ language: "en", value: en }],
 });
 
-export function tiersOf(cafe: Cafe): { at: number; text: string }[] {
-  return (cafe.reward_tiers ?? [])
-    .filter((t) => Number.isInteger(t.at) && t.at > 0 && t.at < cafe.stamps_needed && t.text)
-    .sort((a, b) => a.at - b.at);
-}
-
-export function stampsUrl(base: string, cafe: Cafe, filled: number): string {
-  const ink = (cafe.ink_color ?? "#5D6B36").replace("#", "");
-  const t = tiersOf(cafe).map((x) => x.at).join(".") || "0";
-  return `${base}/img/stamps.png?ink=${ink}&n=${filled}&of=${cafe.stamps_needed}&t=${t}&w=1032&h=336`;
-}
-
-function nextReward(cafe: Cafe, filled: number): { at: number; text: string } {
-  const main = { at: cafe.stamps_needed, text: cafe.reward_short || cafe.reward_text || "Belöning" };
-  return tiersOf(cafe).find((t) => t.at > filled) ?? main;
-}
-
-export function loyaltyClass(cafe: Cafe, classId: string, base: string) {
-  const t = tone(cafe.ink_color ?? "");
-  const rewards = [
-    ...tiersOf(cafe).map((x) => `${x.at} stämplar: ${x.text}`),
-    `${cafe.stamps_needed} stämplar: ${cafe.reward_text || cafe.reward_short || "Belöning"}`,
-  ].join("\n");
-  const links = [{ id: "tappass", uri: "https://tappass.se", description: "TapPass" }];
-  if (cafe.website && /^https?:\/\//.test(cafe.website)) links.push({ id: "site", uri: cafe.website, description: cafe.name });
-  return {
-    id: classId,
-    issuerName: cafe.name,
-    programName: "Stämpelkort",
-    localizedProgramName: lang("Stämpelkort", "Stamp card"),
-    programLogo: {
-      sourceUri: { uri: `${base}/img/mark.png?s=660&bg=FFFFFF` },
-      contentDescription: lang("TapPass", "TapPass"),
-    },
-    hexBackgroundColor: t.primary,
-    countryCode: "SE",
-    reviewStatus: "UNDER_REVIEW",
-    multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
-    textModulesData: [
-      { id: "rewards", header: "Belöningar", body: rewards, localizedHeader: lang("Belöningar", "Rewards") },
-      {
-        id: "how",
-        header: "Så samlar du",
-        body: "Håll telefonen mot TapPass-stämpeln i kassan. Kortet här uppdateras av sig självt.",
-        localizedHeader: lang("Så samlar du", "How to collect"),
-        localizedBody: lang(
-          "Håll telefonen mot TapPass-stämpeln i kassan. Kortet här uppdateras av sig självt.",
-          "Hold your phone to the TapPass stamp at the counter. This card updates by itself.",
-        ),
-      },
-    ],
-    linksModuleData: { uris: links },
-  };
-}
-
-export function loyaltyObject(cafe: Cafe, objectId: string, classId: string, filled: number, base: string) {
-  const total = cafe.stamps_needed;
-  const n = Math.max(0, Math.min(total, filled));
-  const next = nextReward(cafe, n);
-  const done = n >= total;
-  return {
-    id: objectId,
-    classId,
-    state: "ACTIVE",
-    loyaltyPoints: {
-      label: "Stämplar",
-      localizedLabel: lang("Stämplar", "Stamps"),
-      balance: { string: `${n} av ${total}` },
-    },
-    secondaryLoyaltyPoints: done
-      ? { label: "Belöning", localizedLabel: lang("Belöning", "Reward"), balance: { string: "Klar att lösa in" } }
-      : { label: `Vid ${next.at}`, localizedLabel: lang(`Vid ${next.at}`, `At ${next.at}`), balance: { string: next.text } },
-    heroImage: {
-      sourceUri: { uri: stampsUrl(base, cafe, n) },
-      contentDescription: lang(`${n} av ${total} stämplar`, `${n} of ${total} stamps`),
-    },
-  };
-}
-
 // ── Anrop ──────────────────────────────────────────────────────────────
-export async function upsertClass(cfg: GoogleCfg, cls: { id: string }) {
-  const got = await gapi(cfg, "GET", `/loyaltyClass/${id(cls.id)}`);
-  if (got.status === 404) return must(await gapi(cfg, "POST", "/loyaltyClass", cls), "class_insert");
-  must(got, "class_get");
-  return must(await gapi(cfg, "PUT", `/loyaltyClass/${id(cls.id)}`, cls), "class_update");
-}
-
-export async function getObject(cfg: GoogleCfg, objectId: string) {
-  const got = await gapi(cfg, "GET", `/loyaltyObject/${id(objectId)}`);
-  if (got.status === 404) return null;
-  return must(got, "object_get");
-}
-
-export async function insertObject(cfg: GoogleCfg, obj: { id: string }) {
-  return must(await gapi(cfg, "POST", "/loyaltyObject", obj), "object_insert");
-}
-
-export async function patchObject(cfg: GoogleCfg, objectId: string, patch: Record<string, unknown>) {
-  return must(await gapi(cfg, "PATCH", `/loyaltyObject/${id(objectId)}`, patch), "object_patch");
-}
-
 // Meddelande med avisering på telefonen (Google tillåter högst tre per kort och dygn).
 export async function notify(cfg: GoogleCfg, objectId: string, header: string, body: string) {
   return gapi(cfg, "POST", `/loyaltyObject/${id(objectId)}/addMessage`, {
@@ -221,7 +111,7 @@ export type CardRow = {
   cafe: {
     id: string; slug: string; name: string; ink_color: string | null; stamps_needed: number;
     reward_text: string | null; reward_short: string | null; reward_tiers: Tier[] | null;
-    website: string | null; area?: string | null;
+    website: string | null; area?: string | null; logo_version?: number | null;
   };
   stamps: number;
   pending: boolean;
@@ -230,7 +120,7 @@ export type CardRow = {
 };
 
 export type PassState = {
-  v: 1;
+  v: 2;                  // höjs när utseendet ändras, så att alla kort skrivs om
   n: number;             // stämplar som visas (högst of)
   of: number;
   status: "collecting" | "tier" | "full" | "saved";
@@ -262,14 +152,14 @@ export function passState(row: CardRow, code: string | null): PassState {
   const main = cafe.reward_short || cafe.reward_text || "Belöning";
   const tiers = cardTiers(cafe);
   const reached = tiers.filter((t) => t.at <= stamps).pop() ?? null;
-  const base = { v: 1 as const, n, of, code: row.pending ? code : null };
+  const base = { v: 2 as const, n, of, code: row.pending ? code : null };
   if (row.pending) {
     return { ...base, status: "saved", label: "Sparad belöning", value: row.pending_reward || main, ready: null };
   }
   if (stamps >= of) return { ...base, status: "full", label: "Belöning klar", value: main, ready: `full:${of}` };
   if (reached) return { ...base, status: "tier", label: "Belöning klar", value: reached.text, ready: `tier:${reached.at}` };
   const next = tiers.find((t) => t.at > stamps) ?? { at: of, text: main };
-  return { ...base, status: "collecting", label: `Vid ${next.at}`, value: next.text, ready: null };
+  return { ...base, status: "collecting", label: `Vid ${next.at} stämplar`, value: next.text, ready: null };
 }
 
 export const sameState = (a: Partial<PassState> | null | undefined, b: PassState) =>
@@ -279,6 +169,23 @@ export const sameState = (a: Partial<PassState> | null | undefined, b: PassState
 export const classIdFor = (issuerId: string, cafeId: string) => `${issuerId}.card-${cafeId}`;
 export const objectIdFor = (issuerId: string, serial: string) => `${issuerId}.${serial}`;
 
+// Butikens logga om den finns, annars initialen i butikens färg (index.ts /img/logo.png)
+export function logoUrl(cafe: CardRow["cafe"], base: string): string {
+  const ink = (cafe.ink_color ?? FALLBACK_INK).replace("#", "");
+  const v = Number(cafe.logo_version) || 0;
+  return `${base}/img/logo.png?slug=${cafe.slug}&v=${v}&ink=${ink}&c=${encodeURIComponent(initialOf(cafe.name))}&d=2`;
+}
+
+// Bildens adress: d=2 är utseendets version, eftersom bilderna får sparas i ett år
+export function stampsUrl(cafe: CardRow["cafe"], n: number, base: string): string {
+  const ink = (cafe.ink_color ?? FALLBACK_INK).replace("#", "");
+  const t = cardTiers(cafe).map((x) => x.at).join(".") || "0";
+  return `${base}/img/stamps.png?ink=${ink}&n=${n}&of=${cafe.stamps_needed}&t=${t}&w=1032&h=336&d=2`;
+}
+
+const LABEL_EN: Record<string, string> = { "Belöning klar": "Reward ready", "Sparad belöning": "Saved reward" };
+const labelEn = (sv: string) => LABEL_EN[sv] ?? sv.replace(/^Vid (\d+) stämplar$/, "At $1 stamps");
+
 export function cardClass(cafe: CardRow["cafe"], classId: string, base: string) {
   const t = tone(cafe.ink_color ?? "");
   const main = cafe.reward_text || cafe.reward_short || "Belöning";
@@ -287,12 +194,13 @@ export function cardClass(cafe: CardRow["cafe"], classId: string, base: string) 
   if (cafe.website && /^https?:\/\/[^\s]+\.[^\s]+$/.test(cafe.website)) links.push({ id: "site", uri: cafe.website, description: cafe.name });
   return {
     id: classId,
-    issuerName: cafe.name,
-    programName: "Stämpelkort",
-    localizedProgramName: lang("Stämpelkort", "Stamp card"),
+    // Google visar issuerName som en liten rad och programName stort: stället ska synas mest
+    issuerName: "TapPass stämpelkort",
+    localizedIssuerName: lang("TapPass stämpelkort", "TapPass stamp card"),
+    programName: cafe.name,
     programLogo: {
-      sourceUri: { uri: `${base}/img/mark.png?s=660&bg=FFFFFF` },
-      contentDescription: lang("TapPass", "TapPass"),
+      sourceUri: { uri: logoUrl(cafe, base) },
+      contentDescription: lang(cafe.name, cafe.name),
     },
     hexBackgroundColor: t.primary,
     countryCode: "SE",
@@ -326,8 +234,6 @@ export function cardObjectFields(cafe: CardRow["cafe"], s: PassState, base: stri
     texts.push({ id: "redeem", header: "Så löser du in", body: REDEEM_HOW,
       localizedHeader: lang("Så löser du in", "How to redeem"), localizedBody: lang(REDEEM_HOW, REDEEM_HOW_EN) });
   }
-  const ink = (cafe.ink_color ?? "#5D6B36").replace("#", "");
-  const t = cardTiers(cafe).map((x) => x.at).join(".") || "0";
   return {
     state: "ACTIVE",
     loyaltyPoints: {
@@ -335,9 +241,9 @@ export function cardObjectFields(cafe: CardRow["cafe"], s: PassState, base: stri
       localizedLabel: lang("Stämplar", "Stamps"),
       balance: { string: `${s.n} av ${s.of}` },
     },
-    secondaryLoyaltyPoints: { label: s.label, balance: { string: s.value } },
+    secondaryLoyaltyPoints: { label: s.label, localizedLabel: lang(s.label, labelEn(s.label)), balance: { string: s.value } },
     heroImage: {
-      sourceUri: { uri: `${base}/img/stamps.png?ink=${ink}&n=${s.n}&of=${s.of}&t=${t}&w=1032&h=336` },
+      sourceUri: { uri: stampsUrl(cafe, s.n, base) },
       contentDescription: lang(`${s.n} av ${s.of} stämplar`, `${s.n} of ${s.of} stamps`),
     },
     textModulesData: texts,
@@ -360,7 +266,7 @@ export async function ensureClass(cfg: GoogleCfg, cls: ReturnType<typeof cardCla
   if (got.status === 404) return must(await gapi(cfg, "POST", "/loyaltyClass", cls), "class_insert");
   const cur = must(got, "class_get");
   const pick = (c: any) => JSON.stringify([
-    c.issuerName, c.hexBackgroundColor, c.programLogo?.sourceUri?.uri,
+    c.issuerName, c.programName, c.hexBackgroundColor, c.programLogo?.sourceUri?.uri,
     (c.textModulesData ?? []).map((t: any) => [t.id, t.header, t.body]),
     (c.linksModuleData?.uris ?? []).map((u: any) => [u.id, u.uri, u.description]),
   ]);

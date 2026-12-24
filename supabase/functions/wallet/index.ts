@@ -1,13 +1,14 @@
 // TapPass Wallet (Edge Function "wallet"): nycklar, kortbilder, Google Wallet, Apple Wallet och webbens API.
 // GET: /keys, /img/*, /apple/cert, /apple/pass/*. POST: /web/* (anropas av
-// tappass.se:s serverfunktioner med kundens webb-id). /apple/v1/*: Apples webbtjänst (appleweb.ts).
+// tappass.se:s serverfunktioner med kundens webb-id) och /sync (anropas av databasen när kunden
+// stämplat i appen eller personalen löst in en kod). /apple/v1/*: Apples webbtjänst (appleweb.ts).
 // Inga sidor i HTML – Supabase visar HTML som text.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { ensurePublic, keyPair, publicKeyFingerprint, settings } from "./keys.ts";
 import * as g from "./google.ts";
-import { markPng, stampsPng } from "./draw.ts";
+import { avatarPng, markPng, stampsPng } from "./draw.ts";
 import { fromB64url, storeCertificate } from "./apple.ts";
-import { BadInput, handleWeb } from "./web.ts";
+import { BadInput, handleSync, handleWeb } from "./web.ts";
 import { appleConfig, push } from "./applepass.ts";
 import { handleApple } from "./appleweb.ts";
 
@@ -48,20 +49,21 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^.*?\/wallet(?=\/|$)/, "") || "/";
   try {
-    if (req.method === "POST" && path.startsWith("/web/")) {
+    if (req.method === "POST" && (path === "/sync" || path.startsWith("/web/"))) {
       const raw = await req.text();
       if (raw.length > 4000) return json({ ok: false, error: "too_large" }, 413);
       let body: Record<string, unknown>;
       try { body = JSON.parse(raw || "{}"); } catch { return json({ ok: false, error: "bad_json" }, 400); }
       if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "bad_json" }, 400);
       try {
-        const out = await handleWeb({
+        const deps = {
           sb, base: BASE, google: () => g.config(sb), apple, push,
           live: async () => {
             const s = await settings(sb);
             return { google: s.google_wallet_live === "1", apple: s.apple_wallet_live === "1" };
           },
-        }, path, body);
+        };
+        const out = path === "/sync" ? await handleSync(deps, body) : await handleWeb(deps, path, body);
         return out ? json(out) : json({ ok: false, error: "not_found" }, 404);
       } catch (e) {
         if (e instanceof BadInput) return json({ ok: false, error: "bad_input", field: e.message }, 400);
@@ -72,7 +74,7 @@ Deno.serve(async (req) => {
       const res = await handleApple({ sb, base: BASE, apple }, req, path, url);
       if (res) return res;
     }
-    if (req.method !== "GET") return text("Bara GET och POST /web/*", 405);
+    if (req.method !== "GET") return text("Bara GET, POST /web/* och POST /sync", 405);
 
     if (path === "/") return json({ ok: true, service: "TapPass Wallet" });
 
@@ -98,6 +100,22 @@ Deno.serve(async (req) => {
         w: int(p.get("w"), 100, 1200, 1032),
         h: int(p.get("h"), 60, 600, 336),
       }), 31536000);
+    }
+
+    // Ställets logga (PNG eller JPEG), annars initialen i butikens färg
+    if (path === "/img/logo.png") {
+      const p = url.searchParams;
+      const slug = p.get("slug") ?? "";
+      if (int(p.get("v"), 0, 1e9, 0) > 0 && /^[a-z0-9][a-z0-9-]{0,59}$/.test(slug)) {
+        const { data } = await sb.rpc("cafe_logo", { p_slug: slug });
+        const logo = data as { mime?: string; data?: string } | null;
+        if (logo?.data && (logo.mime === "image/png" || logo.mime === "image/jpeg")) {
+          return new Response(fromB64url(logo.data.replace(/\s+/g, "")), {
+            headers: { "content-type": logo.mime, "cache-control": "public, max-age=31536000, immutable" },
+          });
+        }
+      }
+      return png(avatarPng(660, hexParam(p.get("ink"), "#5D6B36")!, [...(p.get("c") ?? "").toUpperCase()][0] ?? ""), 31536000);
     }
 
     if (path === "/img/mark.png") {

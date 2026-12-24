@@ -375,6 +375,16 @@ export async function getInviteCode() { return inviteRpc("invite_code", { p_devi
 export async function redeemInvite(code) { return inviteRpc("invite_redeem", { p_device_id: await getDeviceId(), p_code: code }); }
 export async function ackInvites() { return inviteRpc("invite_ack", { p_device_id: await getDeviceId() }); }
 
+// Flytta stämplarna från Wallet till appen (v22). Utan confirm: bara vad som flyttas.
+// { ok, cards, moved_stamps } eller { ok: false, error: expired | bad_code | bad_device | network }
+export async function claimWalletMove(code, confirm) {
+  try {
+    const { data, error } = await supabase.rpc("wallet_move_claim", { p_device_id: await getDeviceId(), p_code: code, p_confirm: !!confirm });
+    if (error || !data) return { ok: false, error: "network" };
+    return data;
+  } catch { return { ok: false, error: "network" }; }
+}
+
 export async function loadWallet() {
   const device_id = await getDeviceId();
   const { data, error } = await supabase.rpc("load_wallet", { p_device_id: device_id });

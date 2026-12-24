@@ -60,7 +60,14 @@ export function passJson(p: PassInput) {
   const ready = s.status === "tier" || s.status === "full";
 
   const aux: Record<string, unknown>[] = [];
-  if (s.code) aux.push({ key: "code", label: "KOD TILL PERSONALEN", value: formatCode(s.code) });
+  const right = { textAlignment: "PKTextAlignmentRight" };
+  const left = (n: number) => `${n} ${n === 1 ? "stämpel" : "stämplar"}`;
+  if (s.code) aux.push({ key: "code", label: "KOD TILL PERSONALEN", value: formatCode(s.code), ...right });
+  else if (s.status === "collecting") {
+    const next = cardTiers(cafe).find((x) => x.at > s.n)?.at ?? s.of;
+    aux.push({ key: "left", label: "KVAR", value: left(next - s.n), ...right });
+  } else if (s.status === "tier") aux.push({ key: "left", label: "TILL FULLT KORT", value: left(s.of - s.n), ...right });
+  else if (s.status === "full") aux.push({ key: "left", label: "I KASSAN", value: "Håll mot stämpeln", ...right });
 
   const back: Record<string, unknown>[] = [
     { key: "rewards", label: "Belöningar", value: rewards },

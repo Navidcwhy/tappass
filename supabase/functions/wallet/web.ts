@@ -18,6 +18,7 @@ export type State = {
   card: (g.CardRow & Record<string, unknown>) | null;
   code: string | null;
   passes: Pass[];
+  app?: boolean;                                 // v22: kunden samlar i appen
 };
 export type Deps = {
   sb: SupabaseClient;
@@ -86,6 +87,7 @@ export function webState(s: State, sync: string[] = [], live: { google: boolean;
     card: webCard(s.card, s.code),
     wallet: { google: passes.some((p) => p.platform === "google"), apple: passes.some((p) => p.platform === "apple") },
     live: { google: !!live.google, apple: !!live.apple },
+    app: !!s.app,
     ...(sync.length ? { sync } : {}),
   };
 }
@@ -106,6 +108,7 @@ export async function syncPasses(d: Deps, s: State): Promise<string[]> {
       if (!cfg) { out.push("google:no_config"); continue; }
       const objectId = g.objectIdFor(cfg.issuerId, p.serial);
       const classId = g.classIdFor(cfg.issuerId, s.card.cafe.id);
+      await g.ensureClass(cfg, g.cardClass(s.card.cafe, classId, d.base));   // butiken kan ha ändrat färg eller belöningar
       await g.writeObject(cfg, g.cardObject(s.card.cafe, want, objectId, classId, d.base, openUrl(p.serial, p.auth_token)));
       let notified = p.state?.notified ?? null;
       if (want.ready && want.ready !== notified) {
@@ -166,6 +169,17 @@ function tier(v: unknown): number | null {
   return n;
 }
 
+// ── /sync: databasen säger till när kunden stämplat i appen eller en kod lösts in (v22) ────
+// Skyddas av kortets egen nyckel. Svaret innehåller inget om kunden.
+export async function handleSync(d: Deps, body: Record<string, unknown>) {
+  const b = await rpc<{ ok: boolean; device?: string; slug?: string }>(d.sb, "wallet_pass_bind",
+    { p_serial: str(body.serial, SERIAL, "serial"), p_auth: str(body.k, AUTH, "k") });
+  if (!b.ok) return { ok: false, error: "not_found" };
+  const s = await rpc<State>(d.sb, "wallet_web_card", { p_device: b.device, p_slug: b.slug });
+  if (s.ok === false) return { ok: false, error: "not_found" };
+  return { ok: true, sync: await syncPasses(d, s) };
+}
+
 // ── Anropen ────────────────────────────────────────────────────────────
 export async function handleWeb(d: Deps, path: string, body: Record<string, unknown>) {
   const device = () => str(body.device, DEVICE, "device");
@@ -220,6 +234,10 @@ export async function handleWeb(d: Deps, path: string, body: Record<string, unkn
       }
       return { ok: true, passUrl: `${d.base}/apple/pass/${e.serial}?k=${e.auth_token}` };
     }
+
+    // Flytta till appen (v22): engångskoden i länken tappass://flytta/<kod>
+    case "/web/move":
+      return await rpc<Record<string, unknown>>(d.sb, "wallet_move_start", { p_device: device() });
 
     case "/web/bind": {
       const r = await rpc<{ ok: boolean; error?: string; device?: string; slug?: string }>(d.sb, "wallet_pass_bind",

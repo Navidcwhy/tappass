@@ -1,6 +1,7 @@
 // Ritar kortens bilder (stämpelrad och TapPass-märket) som PNG, utan bildbibliotek.
 // Formerna ritas med avståndsfunktioner, så kanterna blir mjuka i alla storlekar.
 import { zlibSync } from "npm:fflate@0.8.4";
+import { CAP, GLYPHS } from "./glyphs.ts";
 import { hexToRgb, tone } from "./tone.ts";
 
 type Sdf = (x: number, y: number) => number;
@@ -37,6 +38,42 @@ export class Canvas {
         this.px[i + 1] = (sg * cov + this.px[i + 1] * k) / oa;
         this.px[i + 2] = (sb * cov + this.px[i + 2] * k) / oa;
         this.px[i + 3] = oa;
+      }
+    }
+  }
+
+  // Bokstäver: slutna linjer, nollskild vindling (delarna i t.ex. A överlappar varandra).
+  // Åtta underrader per rad och exakt bredd i sidled ger mjuka kanter utan mycket räknande.
+  fillPolygon(contours: [number, number][][], color: string) {
+    const [r, g, b] = rgb(color);
+    const SUB = 8;
+    const edges = contours.flatMap((c) => c.map((p, i) => [...p, ...c[(i + 1) % c.length]])).filter((e) => e[1] !== e[3]);
+    const cov = new Float32Array(this.w);
+    for (let y = 0; y < this.h; y++) {
+      cov.fill(0);
+      let any = false;
+      for (let k = 0; k < SUB; k++) {
+        const sy = y + (k + 0.5) / SUB;
+        const xs = edges.filter((e) => (e[1] > sy) !== (e[3] > sy))
+          .map((e) => [e[0] + ((sy - e[1]) * (e[2] - e[0])) / (e[3] - e[1]), e[3] > e[1] ? 1 : -1])
+          .sort((p, q) => p[0] - q[0]);
+        let w = 0;
+        for (let i = 0; i + 1 < xs.length; i++) {
+          w += xs[i][1];
+          if (w === 0) continue;
+          const x0 = Math.max(0, xs[i][0]), x1 = Math.min(this.w, xs[i + 1][0]);
+          for (let x = Math.floor(x0); x < x1; x++) cov[x] += (Math.min(x + 1, x1) - Math.max(x, x0)) / SUB;
+          any = true;
+        }
+      }
+      if (!any) continue;
+      for (let x = 0; x < this.w; x++) {
+        const c = clamp01(cov[x]);
+        if (c <= 0) continue;
+        const i = (y * this.w + x) * 4;
+        this.px[i] += (r - this.px[i]) * c;
+        this.px[i + 1] += (g - this.px[i + 1]) * c;
+        this.px[i + 2] += (b - this.px[i + 2]) * c;
       }
     }
   }
@@ -212,8 +249,36 @@ export function stampsPng(o: StampOpts): Uint8Array<ArrayBuffer> {
       const on = i < filled;
       c.fill(cookie(x, y, R), [x - R, y - R, x + R, y + R], on ? t.primary : t.deco);
       if (on) drawCheck(c, x, y, R, "#FFFFFF");
-      else if (tiers.has(i + 1)) drawGift(c, x, y, R, t.primary);
+      else if (i + 1 === total || tiers.has(i + 1)) drawGift(c, x, y, R, t.primary); // sista rutan = huvudbelöningen
     }
+  }
+  return c.png();
+}
+
+export const initialOf = (name: string): string => {
+  const ch = [...String(name ?? "").toUpperCase()].find((c) => c in GLYPHS);
+  return ch ?? "";
+};
+
+// Butikens märke som i appen (CafeAvatar): initialen i en cookie9 i butikens färg. Google visar
+// loggan i en cirkel, så formen hålls innanför den.
+export function avatarPng(size: number, ink: string, initial: string): Uint8Array<ArrayBuffer> {
+  const t = tone(ink);
+  const c = new Canvas(size, size, t.light);
+  const m = size / 2, R = size * 0.385;
+  c.fill(cookie(m, m, R), [m - R, m - R, m + R, m + R], t.primary);
+  const glyph = GLYPHS[initial];
+  if (glyph) {
+    const top = Math.max(...glyph.flatMap((g) => g.filter((_, i) => i % 2 === 1)));   // Å, Ä, Ö är högre
+    const k = Math.min((R * 0.92) / CAP, (R * 1.12) / top);
+    const xs = glyph.flatMap((g) => g.filter((_, i) => i % 2 === 0));
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const pts = glyph.map((g) => {
+      const out: [number, number][] = [];
+      for (let i = 0; i < g.length; i += 2) out.push([m + (g[i] - mid) * k, m - (g[i + 1] - Math.max(CAP, top) / 2) * k]);
+      return out;
+    });
+    c.fillPolygon(pts, "#FFFFFF");
   }
   return c.png();
 }
