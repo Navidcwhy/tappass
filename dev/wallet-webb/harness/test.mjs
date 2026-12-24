@@ -127,12 +127,28 @@ await p.close();
 
 // 8c. iPhone
 p = await open("s=start&p=ios");
-check("iPhone utan testläge: vanliga knappen", await p.getByRole("button", { name: "Ta stämpeln" }).isVisible() && (await p.getByRole("button", { name: "Lägg till i Apple Wallet" }).count()) === 0);
-await p.close();
-p = await open("s=start&p=ios&w=1");
+const badge = (q) => q.getByRole("button", { name: /Lägg till i Apple Wallet|Add to Apple Wallet/ }).locator("img");
+const CREDIT = "Apple and Apple Wallet are trademarks of Apple Inc., registered in the U.S. and other countries.";
+check("iPhone: Apples märke på startsidan", await badge(p).isVisible() && /apple-wallet-sv/.test(await badge(p).getAttribute("src") ?? "") || (await badge(p).getAttribute("src") ?? "").startsWith("data:"));
+check("iPhone: varumärkesraden", await p.getByText(CREDIT).isVisible());
+const box = await badge(p).boundingBox();
+check("iPhone: märket är 48 px högt med fri yta runt om", Math.round(box.height) === 48 && (await badge(p).evaluate((e) => parseFloat(getComputedStyle(e.parentElement).paddingTop))) >= 4.8, JSON.stringify(box));
 await p.getByRole("button", { name: "Lägg till i Apple Wallet" }).click();
 await p.waitForTimeout(700);
-check("iPhone testläge: stämpel och kortet direkt", (await hash(p)) === "#pass" && (await log(p)).join() === "tap jernet-ab12cd34 false,tap jernet-ab12cd34 true,apple jernet", (await log(p)).join());
+check("iPhone, Wallet av på servern: bara stämpeln", !(await log(p)).includes("apple jernet") && await p.getByText("+1 stämpel").isVisible());
+await p.close();
+p = await open("s=start&p=ios&a=1&lang=en");
+check("iPhone, engelska: Add to Apple Wallet", await badge(p).isVisible() && await p.getByRole("button", { name: "Add to Apple Wallet" }).isVisible());
+await p.close();
+p = await open("s=start&p=ios&a=1");
+await p.getByRole("button", { name: "Nej tack, bara stämpeln" }).click();
+await p.waitForTimeout(700);
+check("iPhone: Nej tack ger bara stämpeln", !(await log(p)).includes("apple jernet") && await badge(p).isVisible());
+await p.close();
+p = await open("s=start&p=ios&a=1");
+await p.getByRole("button", { name: "Lägg till i Apple Wallet" }).click();
+await p.waitForTimeout(700);
+check("iPhone: stämpel och kortet direkt", (await hash(p)) === "#pass" && (await log(p)).join() === "tap jernet-ab12cd34 false,tap jernet-ab12cd34 true,apple jernet", (await log(p)).join());
 check("iPhone: knappen går att trycka på igen", await p.getByRole("button", { name: "Lägg till i Apple Wallet" }).isEnabled());
 await p.close();
 
@@ -188,6 +204,7 @@ await p.getByRole("button", A).click();
 await p.waitForTimeout(400);
 check("Apple-knappen hämtar kortet", (await log(p)).includes("apple jernet") && (await p.evaluate(() => location.hash)) === "#pass");
 check("Apple-knappen går att trycka på igen", await p.getByRole("button", A).isEnabled());
+check("märket tonas aldrig ner", await p.getByRole("button", A).evaluate((b) => { b.disabled = true; const o = getComputedStyle(b).opacity; b.disabled = false; return o === "1"; }));
 await p.screenshot({ path: "shots/apple.png" });
 await p.close();
 p = await open("s=first&p=ios&a=1&af=1");
@@ -196,7 +213,7 @@ await p.waitForTimeout(400);
 check("Apple-fel visas", await p.getByText("Det gick inte att hämta kortet till Apple Wallet just nu.").isVisible());
 await p.close();
 p = await open("s=first&p=android&a=1");
-check("Android: ingen Apple-knapp", (await p.getByRole("button", A).count()) === 0);
+check("Android: ingen Apple-knapp", (await p.getByRole("button", A).count()) === 0 && (await p.getByText(CREDIT).count()) === 0);
 await p.close();
 
 // 11. Flytta till appen

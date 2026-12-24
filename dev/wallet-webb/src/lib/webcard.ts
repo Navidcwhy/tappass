@@ -228,11 +228,10 @@ export function inAppBrowser(ua: string): boolean {
   return /Android/i.test(ua) && /; wv\)/.test(ua);
 }
 
-// Vilken Wallet startsidan erbjuder innan första stämpeln. Servern avgör ändå om kortet går att
-// spara (state.live). Sätt apple till true när Apples officiella märke är på plats och
-// apple_wallet_live är '1'.
+// Vilken Wallet startsidan erbjuder innan första stämpeln. Servern avgör ändå om knappen visas på
+// kortet (state.live: google_wallet_live och apple_wallet_live i databasen).
 export type WalletKind = "google" | "apple";
-const WALLET_START: Record<WalletKind, boolean> = { google: true, apple: false };
+const WALLET_START: Record<WalletKind, boolean> = { google: true, apple: true };
 export function walletFor(platform: Platform, test: boolean): WalletKind | null {
   const kind = platform === "ios" ? "apple" : platform === "android" ? "google" : null;
   return kind && (test || WALLET_START[kind]) ? kind : null;

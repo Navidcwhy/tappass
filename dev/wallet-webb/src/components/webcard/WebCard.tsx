@@ -3,6 +3,8 @@ import { Check, Clock, Copy as CopyIcon, Gift, Loader2, Sparkles } from "lucide-
 import wordmarkDark from "../../assets/brand/tappass-wordmark-dark-bg.svg";
 import googleWalletSv from "../../assets/wallet/google-wallet-sv.svg";
 import googleWalletEn from "../../assets/wallet/google-wallet-en.svg";
+import appleWalletSv from "../../assets/wallet/apple-wallet-sv.svg";
+import appleWalletEn from "../../assets/wallet/apple-wallet-en.svg";
 import {
   NETWORK,
   cardLink,
@@ -790,9 +792,23 @@ const GoogleWalletImage = ({ lang, copy }: { lang: Lang; copy: Copy }) => (
 );
 const GOOGLE_BUTTON =
   "block w-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] disabled:opacity-60";
-// Textknapp i testläget. Apples officiella märke ska in innan knappen visas för alla.
+// Apples officiella märke (Add to Apple Wallet badge guidelines): bilden får inte ritas om,
+// tonas ner, animeras eller få effekter. Därför ändras den inte medan kortet hämtas.
+const AppleWalletImage = ({ lang, copy }: { lang: Lang; copy: Copy }) => (
+  <img
+    src={lang === "en" ? appleWalletEn : appleWalletSv}
+    alt={copy.appleAlt}
+    className="h-12 w-auto"
+  />
+);
 const APPLE_BUTTON =
-  "mx-auto flex min-h-12 items-center justify-center rounded-xl border border-white/30 bg-black px-6 py-3 font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] disabled:opacity-60";
+  "mx-auto block w-fit rounded-xl p-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)]";
+// Varumärkesraden som Apple kräver. Den ska stå på engelska.
+const AppleCredit = () => (
+  <p lang="en" className="mt-4 text-center text-xs leading-relaxed text-[var(--canvas)]/55">
+    Apple and Apple Wallet are trademarks of Apple Inc., registered in the U.S. and other countries.
+  </p>
+);
 
 // Kunden är i en annan apps webbläsare: kopiera länken och öppna den i Safari eller Chrome
 function CopyLink({
@@ -924,11 +940,13 @@ function GoogleWalletButton({
 }
 
 function AppleWalletButton({
+  lang,
   copy,
   added,
   auto,
   onAdd,
 }: {
+  lang: Lang;
   copy: Copy;
   added: boolean;
   auto: boolean;
@@ -948,8 +966,14 @@ function AppleWalletButton({
   useAuto(auto, 0, add);
   return (
     <div className="mt-6">
-      <button type="button" disabled={busy} className={APPLE_BUTTON} onClick={() => void add()}>
-        {copy.appleAlt}
+      <button
+        type="button"
+        disabled={busy}
+        aria-label={copy.appleAlt}
+        className={APPLE_BUTTON}
+        onClick={() => void add()}
+      >
+        <AppleWalletImage lang={lang} copy={copy} />
       </button>
       <p
         className="mt-2 text-center text-sm text-[var(--canvas)]/65"
@@ -963,6 +987,7 @@ function AppleWalletButton({
               ? copy.appleAdded
               : copy.walletAdd}
       </p>
+      <AppleCredit />
     </div>
   );
 }
@@ -1159,6 +1184,7 @@ function CardScreen(props: {
       ) : null}
       {appleOn && !props.inApp ? (
         <AppleWalletButton
+          lang={props.lang}
           copy={copy}
           added={state.wallet?.apple ?? false}
           auto={auto}
@@ -1331,8 +1357,13 @@ export function TapFlow(props: {
             <GoogleWalletImage lang={props.lang} copy={copy} />
           </button>
         ) : wallet === "apple" ? (
-          <button type="button" className={APPLE_BUTTON + " mt-8"} onClick={() => start(true)}>
-            {copy.appleAlt}
+          <button
+            type="button"
+            aria-label={copy.appleAlt}
+            className={APPLE_BUTTON + " mt-8"}
+            onClick={() => start(true)}
+          >
+            <AppleWalletImage lang={props.lang} copy={copy} />
           </button>
         ) : (
           <button
@@ -1361,6 +1392,7 @@ export function TapFlow(props: {
             {copy.privacy}
           </a>
         </p>
+        {wallet === "apple" && !moveOver ? <AppleCredit /> : null}
         <div className="my-8 flex items-center gap-3 text-xs uppercase tracking-[0.15em] text-[var(--canvas)]/40">
           <span className="h-px flex-1 bg-white/10" /> {copy.or}{" "}
           <span className="h-px flex-1 bg-white/10" />
