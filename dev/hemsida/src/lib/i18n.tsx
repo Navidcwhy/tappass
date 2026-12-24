@@ -65,12 +65,10 @@ type Dict = {
     title: string;
     feature: string;
     paper: string;
-    zettle: string;
     tappass: string;
     yes: string;
     no: string;
-    partial: string;
-    rows: { feature: string; paper: string; zettle: string; tappass: string }[];
+    rows: { feature: string; paper: string; tappass: string }[];
   };
   faq: { eyebrow: string; title: string; items: { q: string; a: string }[] };
   customers: {
@@ -478,20 +476,18 @@ export const EN: Dict = {
   },
   compare: {
     eyebrow: "Compare",
-    title: "TapPass vs. everything else.",
+    title: "TapPass vs. the paper card.",
     feature: "Feature",
     paper: "Paper stamp card",
-    zettle: "Zettle loyalty",
     tappass: "TapPass",
     yes: "yes",
     no: "no",
-    partial: "partial",
     rows: [
-      { feature: "Customer loses the card", paper: "yes", zettle: "no", tappass: "no" },
-      { feature: "You see who comes back", paper: "no", zettle: "soso", tappass: "yes" },
-      { feature: "POS integration required", paper: "no", zettle: "yes", tappass: "no" },
-      { feature: "Time per stamp", paper: "20–30 s", zettle: "10–15 s", tappass: "1 s" },
-      { feature: "Works without power", paper: "yes", zettle: "no", tappass: "yes" },
+      { feature: "Customer loses the card", paper: "yes", tappass: "no" },
+      { feature: "You see who comes back", paper: "no", tappass: "yes" },
+      { feature: "POS integration required", paper: "no", tappass: "no" },
+      { feature: "Time per stamp", paper: "20–30 s", tappass: "1 s" },
+      { feature: "Works without power", paper: "yes", tappass: "yes" },
     ],
   },
   faq: {
@@ -1146,20 +1142,18 @@ export const SV: Dict = {
   },
   compare: {
     eyebrow: "Jämför",
-    title: "TapPass vs. allt annat.",
+    title: "TapPass vs. papperskortet.",
     feature: "Funktion",
-    paper: "Papperstämpelkort",
-    zettle: "Zettle loyalty",
+    paper: "Papperskort",
     tappass: "TapPass",
     yes: "ja",
     no: "nej",
-    partial: "delvis",
     rows: [
-      { feature: "Kunden tappar bort kortet", paper: "yes", zettle: "no", tappass: "no" },
-      { feature: "Du ser vem som kommer tillbaka", paper: "no", zettle: "soso", tappass: "yes" },
-      { feature: "Kassaintegration krävs", paper: "no", zettle: "yes", tappass: "no" },
-      { feature: "Tid per stämpel", paper: "20–30 s", zettle: "10–15 s", tappass: "1 s" },
-      { feature: "Funkar utan ström", paper: "yes", zettle: "no", tappass: "yes" },
+      { feature: "Kunden tappar bort kortet", paper: "yes", tappass: "no" },
+      { feature: "Du ser vem som kommer tillbaka", paper: "no", tappass: "yes" },
+      { feature: "Kassa\u00adintegration krävs", paper: "no", tappass: "no" },
+      { feature: "Tid per stämpel", paper: "20–30 s", tappass: "1 s" },
+      { feature: "Funkar utan ström", paper: "yes", tappass: "yes" },
     ],
   },
   faq: {
