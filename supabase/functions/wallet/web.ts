@@ -9,6 +9,7 @@ const DEVICE = /^w_[a-f0-9]{32}$/;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const SERIAL = /^[a-f0-9]{32}$/;
 const AUTH = /^[a-f0-9]{64}$/;
+const APP = /^(?!w_|raderad_)[A-Za-z0-9_-]{8,100}$/;   // appens id (skiljer på versaler)
 
 type Pass = { platform: "google" | "apple"; serial: string; auth_token: string; state: Partial<g.PassState> | null };
 export type State = {
@@ -109,9 +110,11 @@ export async function syncPasses(d: Deps, s: State): Promise<string[]> {
       const objectId = g.objectIdFor(cfg.issuerId, p.serial);
       const classId = g.classIdFor(cfg.issuerId, s.card.cafe.id);
       await g.ensureClass(cfg, g.cardClass(s.card.cafe, classId, d.base));   // butiken kan ha ändrat färg eller belöningar
-      await g.writeObject(cfg, g.cardObject(s.card.cafe, want, objectId, classId, d.base, openUrl(p.serial, p.auth_token)));
       let notified = p.state?.notified ?? null;
-      if (want.ready && want.ready !== notified) {
+      const fresh = !!want.ready && want.ready !== notified;
+      await g.writeObject(cfg, g.cardObject(s.card.cafe, want, objectId, classId, d.base, openUrl(p.serial, p.auth_token)),
+        fresh || want.status === "collecting");
+      if (fresh) {
         notified = want.ready;
         const r = await g.notify(cfg, objectId, `Belöning klar hos ${s.card.cafe.name}`,
           `${want.value}. Håll telefonen mot stämpeln i kassan och tryck Lös in.`);
@@ -180,6 +183,47 @@ export async function handleSync(d: Deps, body: Record<string, unknown>) {
   return { ok: true, sync: await syncPasses(d, s) };
 }
 
+// ── Lägg till i Wallet: kortet skrivs och kunden får länken som sparar det ─────────────
+type Ensured = State & { serial: string; auth_token: string; created: boolean };
+
+async function googleSave(d: Deps, e: Ensured) {
+  if (!e.ok || !e.card) return { ok: false, error: e.error ?? "no_card" };
+  const cfg = await d.google();
+  if (!cfg) return { ok: false, error: "not_configured" };
+  const want = g.passState(e.card, e.code);
+  const classId = g.classIdFor(cfg.issuerId, e.card.cafe.id);
+  const objectId = g.objectIdFor(cfg.issuerId, e.serial);
+  await g.ensureClass(cfg, g.cardClass(e.card.cafe, classId, d.base));
+  await g.writeObject(cfg, g.cardObject(e.card.cafe, want, objectId, classId, d.base, openUrl(e.serial, e.auth_token)), want.status === "collecting");
+  // Kunden ser kortet just nu: ingen avisering för en belöning som redan är klar
+  const prev = e.passes.find((p) => p.serial === e.serial)?.state;
+  await rpc(d.sb, "wallet_pass_synced", { p_serial: e.serial, p_state: { ...want, notified: prev?.notified ?? want.ready } });
+  return { ok: true, saveUrl: await g.saveUrl(cfg, objectId) };
+}
+
+async function appleSave(d: Deps, e: Ensured) {
+  if (!e.ok || !e.card) return { ok: false, error: e.error ?? "no_card" };
+  const cfg = d.apple ? await d.apple() : null;
+  if (!cfg) return { ok: false, error: "not_configured" };
+  const want = g.passState(e.card, e.code);
+  const prev = e.passes.find((p) => p.serial === e.serial)?.state as (Partial<g.PassState> & { t?: number }) | undefined;
+  if (!g.sameState(prev, want) || !prev?.t) {
+    await rpc(d.sb, "wallet_pass_synced", { p_serial: e.serial, p_state: { ...want, t: Date.now() } });
+  }
+  return { ok: true, passUrl: `${d.base}/apple/pass/${e.serial}?k=${e.auth_token}` };
+}
+
+// ── /app/*: tillvalet i appen (v23). Appens id är kundens nyckel, som i appens andra anrop ─────
+export async function handleApp(d: Deps, path: string, body: Record<string, unknown>) {
+  const platform = path === "/app/google" ? "google" : path === "/app/apple" ? "apple" : null;
+  if (!platform) return null;
+  if (typeof body.device !== "string" || !APP.test(body.device)) throw new BadInput("device");
+  const e = await rpc<Ensured>(d.sb, "wallet_app_ensure",
+    { p_device_id: body.device, p_slug: str(body.slug, SLUG, "slug"), p_platform: platform });
+  const r = await (platform === "google" ? googleSave(d, e) : appleSave(d, e)) as { ok: boolean; error?: string; saveUrl?: string; passUrl?: string };
+  return r.ok ? { ok: true, url: r.saveUrl ?? r.passUrl } : r;
+}
+
 // ── Anropen ────────────────────────────────────────────────────────────
 export async function handleWeb(d: Deps, path: string, body: Record<string, unknown>) {
   const device = () => str(body.device, DEVICE, "device");
@@ -204,36 +248,10 @@ export async function handleWeb(d: Deps, path: string, body: Record<string, unkn
     case "/web/redeem":
       return act("wallet_web_redeem", { p_device: device(), p_slug: slug(), p_token: token(body.token), p_tier: tier(body.tier) });
 
-    case "/web/google": {
-      const e = await rpc<State & { serial: string; auth_token: string; created: boolean }>(d.sb, "wallet_pass_ensure",
-        { p_device: device(), p_slug: slug(), p_platform: "google" });
-      if (!e.ok || !e.card) return { ok: false, error: e.error ?? "no_card" };
-      const cfg = await d.google();
-      if (!cfg) return { ok: false, error: "not_configured" };
-      const want = g.passState(e.card, e.code);
-      const classId = g.classIdFor(cfg.issuerId, e.card.cafe.id);
-      const objectId = g.objectIdFor(cfg.issuerId, e.serial);
-      await g.ensureClass(cfg, g.cardClass(e.card.cafe, classId, d.base));
-      await g.writeObject(cfg, g.cardObject(e.card.cafe, want, objectId, classId, d.base, openUrl(e.serial, e.auth_token)));
-      // Kunden ser kortet just nu: ingen avisering för en belöning som redan är klar
-      const prev = e.passes.find((p) => p.serial === e.serial)?.state;
-      await rpc(d.sb, "wallet_pass_synced", { p_serial: e.serial, p_state: { ...want, notified: prev?.notified ?? want.ready } });
-      return { ok: true, saveUrl: await g.saveUrl(cfg, objectId) };
-    }
-
-    case "/web/apple": {
-      const e = await rpc<State & { serial: string; auth_token: string; created: boolean }>(d.sb, "wallet_pass_ensure",
-        { p_device: device(), p_slug: slug(), p_platform: "apple" });
-      if (!e.ok || !e.card) return { ok: false, error: e.error ?? "no_card" };
-      const cfg = d.apple ? await d.apple() : null;
-      if (!cfg) return { ok: false, error: "not_configured" };
-      const want = g.passState(e.card, e.code);
-      const prev = e.passes.find((p) => p.serial === e.serial)?.state as (Partial<g.PassState> & { t?: number }) | undefined;
-      if (!g.sameState(prev, want) || !prev?.t) {
-        await rpc(d.sb, "wallet_pass_synced", { p_serial: e.serial, p_state: { ...want, t: Date.now() } });
-      }
-      return { ok: true, passUrl: `${d.base}/apple/pass/${e.serial}?k=${e.auth_token}` };
-    }
+    case "/web/google":
+      return googleSave(d, await rpc<Ensured>(d.sb, "wallet_pass_ensure", { p_device: device(), p_slug: slug(), p_platform: "google" }));
+    case "/web/apple":
+      return appleSave(d, await rpc<Ensured>(d.sb, "wallet_pass_ensure", { p_device: device(), p_slug: slug(), p_platform: "apple" }));
 
     // Flytta till appen (v22): engångskoden i länken tappass://flytta/<kod>
     case "/web/move":
