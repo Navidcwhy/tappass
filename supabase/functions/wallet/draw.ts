@@ -1,7 +1,7 @@
 // Ritar kortens bilder (stämpelrad och TapPass-märket) som PNG, utan bildbibliotek.
 // Formerna ritas med avståndsfunktioner, så kanterna blir mjuka i alla storlekar.
 import { zlibSync } from "npm:fflate@0.8.4";
-import { CAP, GLYPHS } from "./glyphs.ts";
+import { CAP, glyph, hasGlyph } from "./glyphs.ts";
 import { hexToRgb, tone } from "./tone.ts";
 
 type Sdf = (x: number, y: number) => number;
@@ -256,7 +256,7 @@ export function stampsPng(o: StampOpts): Uint8Array<ArrayBuffer> {
 }
 
 export const initialOf = (name: string): string => {
-  const ch = [...String(name ?? "").toUpperCase()].find((c) => c in GLYPHS);
+  const ch = [...String(name ?? "").toUpperCase()].find(hasGlyph);
   return ch ?? "";
 };
 
@@ -267,17 +267,13 @@ export function avatarPng(size: number, ink: string, initial: string): Uint8Arra
   const c = new Canvas(size, size, t.light);
   const m = size / 2, R = size * 0.385;
   c.fill(cookie(m, m, R), [m - R, m - R, m + R, m + R], t.primary);
-  const glyph = GLYPHS[initial];
-  if (glyph) {
-    const top = Math.max(...glyph.flatMap((g) => g.filter((_, i) => i % 2 === 1)));   // Å, Ä, Ö är högre
+  const lines = glyph(initial);
+  if (lines.length) {
+    const xs = lines.flat().map((p) => p[0]), ys = lines.flat().map((p) => p[1]);
+    const top = Math.max(CAP, ...ys);   // Å, Ä och Ö är högre
     const k = Math.min((R * 0.92) / CAP, (R * 1.12) / top);
-    const xs = glyph.flatMap((g) => g.filter((_, i) => i % 2 === 0));
     const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const pts = glyph.map((g) => {
-      const out: [number, number][] = [];
-      for (let i = 0; i < g.length; i += 2) out.push([m + (g[i] - mid) * k, m - (g[i + 1] - Math.max(CAP, top) / 2) * k]);
-      return out;
-    });
+    const pts = lines.map((l) => l.map(([x, y]): [number, number] => [m + (x - mid) * k, m - (y - top / 2) * k]));
     c.fillPolygon(pts, "#FFFFFF");
   }
   return c.png();
