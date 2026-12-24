@@ -36,7 +36,7 @@ function PrivacyPageEn() {
       lang="en"
       title="Privacy Policy for TapPass"
       backLabel="Back to home"
-      updatedLine={<>Last updated: 22 December 2026.</>}
+      updatedLine={<>Last updated: 24 December 2026.</>}
     >
       <p>
         This privacy policy describes how Folde.AI AB ("we", "us") processes personal
@@ -94,6 +94,10 @@ function PrivacyPageEn() {
             sends, so that the card can be updated. When the card changes we send an empty
             notification via Apple, without stamps or rewards. If you remove the card from
             Wallet, we delete this data.
+          </li>
+          <li>
+            Move to the app: if you move your stamps from the web to the app, we link the
+            browser's ID and your Wallet cards to the app's ID, so that they all show the same stamps.
           </li>
         </ul>
         <p>

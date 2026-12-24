@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { WebState } from "./webcard";
+import type { MoveCard, MoveState, WebState } from "./webcard";
 
 // Stämpelkortet på webben, i Google Wallet och i Apple Wallet. Kunden känns igen på ett slumpat webb-id i en
 // kaka (tp_web, httpOnly) – aldrig namn, e-post eller telefon. Kakan går bara till tappass.se;
@@ -13,7 +13,14 @@ const DEVICE = /^w_[a-f0-9]{32}$/;
 const MAX_AGE = 400 * 24 * 60 * 60; // högsta tillåtna i Chrome; förnyas vid varje användning
 
 // Svaret från Edge Function (bara JSON). Webbsidan får aldrig webb-id:t.
-type Answer = WebState & { saveUrl?: string; passUrl?: string; device?: string; slug?: string };
+type Answer = WebState & {
+  saveUrl?: string;
+  passUrl?: string;
+  device?: string;
+  slug?: string;
+  code?: string;
+  cards?: MoveCard[];
+};
 const EMPTY = { google: false, apple: false };
 
 async function cookies() {
@@ -74,6 +81,7 @@ const state = (a: Answer): WebState => ({
   card: a.card,
   wallet: a.wallet,
   live: { google: a.live?.google === true, apple: a.live?.apple === true },
+  app: a.app === true,
 });
 
 const slug = z
@@ -162,6 +170,16 @@ export const webApple = createServerFn({ method: "POST" })
       return { ok: true, passUrl: out.passUrl };
     return { ok: false, error: out.error ?? "network" };
   });
+
+// Flytta till appen: en engångskod (30 min) som appen löser in när kunden bekräftat där
+export const webMove = createServerFn({ method: "POST" }).handler(async (): Promise<MoveState> => {
+  const device = (await cookies()).read();
+  if (!device) return { ok: false, error: "no_card" };
+  const out = await call("/web/move", { device });
+  if (out.ok === true && typeof out.code === "string" && /^[a-f0-9]{32}$/.test(out.code))
+    return { ok: true, code: out.code, cards: Array.isArray(out.cards) ? out.cards : [] };
+  return { ok: false, error: out.error ?? "network" };
+});
 
 // Länken "Öppna kortet" på Wallet-kortet: kopplar den här webbläsaren till kortet igen
 export const webBind = createServerFn({ method: "POST" })

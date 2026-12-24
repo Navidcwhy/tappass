@@ -37,7 +37,7 @@ function IntegritetPage() {
       lang="sv"
       title="Integritetspolicy för TapPass"
       backLabel="Tillbaka till startsidan"
-      updatedLine={<>Senast uppdaterad: 22 december 2026.</>}
+      updatedLine={<>Senast uppdaterad: 24 december 2026.</>}
     >
       <LegalSection title="1. Personuppgiftsansvarig">
         <p>
@@ -89,6 +89,10 @@ function IntegritetPage() {
             Vi sparar då det id och den aviseringsadress som Wallet skickar, så att kortet kan
             uppdateras. När kortet ändras skickar vi en tom avisering via Apple, utan stämplar
             eller belöningar. Tar du bort kortet i Wallet tas uppgifterna bort hos oss.
+          </li>
+          <li>
+            Flytta till appen: om du flyttar stämplarna från webben till appen kopplar vi ihop
+            webbläsarens id och dina Wallet-kort med appens id, så att alla visar samma stämplar.
           </li>
         </ul>
         <p>

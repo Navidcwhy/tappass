@@ -53,7 +53,18 @@ export type WebState = {
   card: WebCard | null;
   wallet: { google: boolean; apple: boolean }; // kunden har ett Wallet-kort
   live?: { google: boolean; apple?: boolean }; // knapparna visas för alla
+  app?: boolean; // kunden samlar i appen (stämplarna är flyttade)
 };
+
+// Flytta till appen (tappass.se/flytta): engångskoden och korten som följer med
+export type MoveCard = {
+  slug: string;
+  name: string;
+  stamps: number;
+  needed: number;
+  pending: boolean;
+};
+export type MoveState = { ok: boolean; code?: string; cards?: MoveCard[]; error?: string };
 
 // Serverfunktionerna (src/lib/wallet.functions.ts) bakom ett gränssnitt, så att sidorna
 // kan visas med låtsasdata i test.

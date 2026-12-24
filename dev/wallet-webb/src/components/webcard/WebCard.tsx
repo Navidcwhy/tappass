@@ -127,6 +127,10 @@ const SV = {
   appleAdded: "Kortet i Apple Wallet uppdateras av sig självt.",
   appleFailed: "Det gick inte att hämta kortet till Apple Wallet just nu.",
   appleAlt: "Lägg till i Apple Wallet",
+  moveTitle: "Vill du samla i appen?",
+  moveBody: "Flytta stämplarna till TapPass-appen. Kortet i Wallet fortsätter att uppdateras.",
+  moveButton: "Flytta till appen",
+  inTheApp: "Du samlar i TapPass-appen. Här, i appen och i Wallet visas samma stämplar.",
   noCard: "Inget kort här ännu",
   noCardSub: "Håll telefonen mot TapPass-stämpeln i kassan för att börja samla.",
   footer: "TapPass är en produkt från Folde.AI AB",
@@ -228,6 +232,10 @@ const EN: Copy = {
   appleAdded: "The card in Apple Wallet updates by itself.",
   appleFailed: "Couldn't get the card for Apple Wallet right now.",
   appleAlt: "Add to Apple Wallet",
+  moveTitle: "Rather collect in the app?",
+  moveBody: "Move your stamps to the TapPass app. The card in Wallet keeps updating.",
+  moveButton: "Move to the app",
+  inTheApp: "You collect in the TapPass app. It shows the same stamps as this page and Wallet.",
   noCard: "No card here yet",
   noCardSub: "Hold your phone to the TapPass stamp at the counter to start collecting.",
   footer: "TapPass is a product from Folde.AI AB",
@@ -981,7 +989,6 @@ function CardScreen(props: {
   token: string | null; // läst stämpel: krävs för att lösa in med "Lös in nu"
   event?: TapResult | null;
   fresh?: number;
-  appLinks?: ReactNode;
   walletTest: boolean;
   inApp: boolean;
   autoWallet?: boolean; // kunden valde Wallet på startsidan
@@ -1166,7 +1173,22 @@ function CardScreen(props: {
           <CopyLink copy={copy} browser="Safari" getLink={getCardLink} />
         </div>
       ) : null}
-      {props.appLinks}
+      <div className="mt-8 border-t border-white/10 pt-6 text-center">
+        {state.app ? (
+          <p className="text-sm leading-relaxed text-[var(--canvas)]/65">{copy.inTheApp}</p>
+        ) : (
+          <>
+            <p className="font-semibold">{copy.moveTitle}</p>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--canvas)]/65">{copy.moveBody}</p>
+            <a
+              href="/flytta"
+              className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-white/15 px-5 py-3 font-semibold text-[var(--canvas)] transition hover:border-[var(--lime)]"
+            >
+              {copy.moveButton}
+            </a>
+          </>
+        )}
+      </div>
       {confirm ? (
         <ConfirmSheet
           option={confirm}
@@ -1360,7 +1382,6 @@ export function TapFlow(props: {
       walletTest={props.walletTest}
       inApp={props.inApp}
       autoWallet={autoWallet}
-      appLinks={<div className="mt-8 border-t border-white/10 pt-6">{props.appLinks}</div>}
     />
   ) : null;
 }

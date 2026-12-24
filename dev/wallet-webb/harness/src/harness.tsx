@@ -1,8 +1,15 @@
 import { createRoot } from "react-dom/client";
 import "./styles.css";
+import { MoveFlow } from "./app/components/webcard/MoveToApp";
+import { moveUrl } from "./app/lib/store-links";
 import { AppLinks, CardFlow, TapFlow, WebShell } from "./app/components/webcard/WebCard";
 import type { WebApi, WebCard, WebState } from "./app/lib/webcard";
 
+const q = new URLSearchParams(location.hash.slice(1));
+const inApp = q.get("in") === "1";
+const inAppUser = q.get("app") === "1";
+const walletTest = q.get("w") === "1";
+const lang = (q.get("lang") ?? "sv") as "sv" | "en";
 const jernet = (stamps: number, extra: Partial<WebCard> = {}): WebCard => ({
   slug: "jernet", name: "Brasserie Jernet", area: "Lidingö", ink: "#8E3B24", needed: 9,
   reward: "En efterrätt och 15 % rabatt på mat och alkoholfria drycker", rewardShort: "Gratis efterrätt + 15 % rabatt",
@@ -10,16 +17,12 @@ const jernet = (stamps: number, extra: Partial<WebCard> = {}): WebCard => ({
   stamps, pending: false, pendingTier: null, pendingReward: null, code: null, bonusUntil: null, rewardsRedeemed: 0, savedKr: 0, stores: null,
   ...extra,
 });
-const st = (card: WebCard | null, result: WebState["result"] = null, google = false): WebState => ({ card, result, wallet: { google, apple: false }, live: { google: liveGoogle, apple: liveApple } });
+const st = (card: WebCard | null, result: WebState["result"] = null, google = false): WebState => ({ card, result, wallet: { google, apple: false }, live: { google: liveGoogle, apple: liveApple }, app: inAppUser });
 
 const scenario = new URLSearchParams(location.hash.slice(1)).get("s") ?? "start";
 const liveGoogle = new URLSearchParams(location.hash.slice(1)).get("l") !== "0";
 const liveApple = new URLSearchParams(location.hash.slice(1)).get("a") === "1";
 const appleFail = new URLSearchParams(location.hash.slice(1)).get("af") === "1";
-const q = new URLSearchParams(location.hash.slice(1));
-const inApp = q.get("in") === "1";
-const walletTest = q.get("w") === "1";
-const lang = (q.get("lang") ?? "sv") as "sv" | "en";
 const platform = (new URLSearchParams(location.hash.slice(1)).get("p") ?? "android") as "android" | "ios" | "other";
 const log: string[] = [];
 (window as any).__log = log;
@@ -59,7 +62,11 @@ if (scenario === "card" || scenario === "nocard" || scenario === "code-redeemed"
 const appLinks = <AppLinks lang={lang} platform={platform} storeUrl="#store" openUrl={platform === "other" ? null : "#open"} />;
 createRoot(document.getElementById("root")!).render(
   <WebShell lang={lang}>
-    {scenario === "card" || scenario === "nocard" || scenario === "code-redeemed"
+    {scenario === "move" ? (
+      <MoveFlow lang={lang} platform={platform} storeUrl="#store" openUrl={(c) => "#" + moveUrl(c, platform === "android")}
+        start={async () => { log.push("move"); const m = (window as any).__move ?? q.get("m") ?? "ok"; if (m === "network") throw new Error("nät");
+          return m === "ok" ? { ok: true, code: String(log.length).repeat(32).slice(0, 32), cards: [{ slug: "jernet", name: "Brasserie Jernet", stamps: 4, needed: 9, pending: false }, { slug: "x", name: "Café Blåklint", stamps: 10, needed: 10, pending: true }] } : { ok: false, error: m }; }} />
+    ) : scenario === "card" || scenario === "nocard" || scenario === "code-redeemed"
       ? <CardFlow api={api} slug="jernet" lang={lang} platform={platform} walletTest={walletTest} inApp={inApp} />
       : <TapFlow api={api} token="jernet-ab12cd34" lang={lang} platform={platform} cafeName="Brasserie Jernet" appLinks={appLinks} walletTest={walletTest} inApp={inApp} />}
   </WebShell>,

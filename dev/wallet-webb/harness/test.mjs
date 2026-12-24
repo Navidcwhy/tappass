@@ -199,6 +199,31 @@ p = await open("s=first&p=android&a=1");
 check("Android: ingen Apple-knapp", (await p.getByRole("button", A).count()) === 0);
 await p.close();
 
+// 11. Flytta till appen
+p = await open("s=first");
+check("kortet: länken Flytta till appen", (await p.getByRole("link", { name: "Flytta till appen" }).getAttribute("href")) === "/flytta" && (await p.getByText("Jag har redan appen").count()) === 0);
+await p.close();
+p = await open("s=card&app=1");
+check("samlar i appen: ingen flyttlänk", (await p.getByRole("link", { name: "Flytta till appen" }).count()) === 0 && await p.getByText("Du samlar i TapPass-appen").isVisible());
+await p.close();
+p = await open("s=move&p=android");
+const href = () => p.getByRole("link", { name: "Flytta till appen" }).getAttribute("href");
+check("flytta: korten och Android-länken", await p.getByText("4 av 9").isVisible() && await p.getByText("10 av 10 · sparad belöning").isVisible() &&
+  (await href()) === "#intent://flytta/" + "1".repeat(32) + "#Intent;scheme=tappass;package=se.tappass.app;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dse.tappass.app;end", await href());
+const show = () => p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+await show(); await p.waitForTimeout(200);
+check("ny kod när sidan visas igen", (await href()).includes("2".repeat(32)));
+await p.evaluate(() => { window.__move = "network"; }); await show(); await p.waitForTimeout(200);
+check("nätfel vid återkomst behåller sidan", await p.getByText("4 av 9").isVisible());
+await p.evaluate(() => { window.__move = "already"; }); await show(); await p.waitForTimeout(200);
+check("klart när flytten är gjord i appen", await p.getByRole("heading", { name: "Stämplarna finns i appen" }).isVisible() && (await p.getByRole("link", { name: "Öppna appen" }).getAttribute("href")) === "tappass://");
+await p.close();
+p = await open("s=move&p=ios"); check("flytta: iPhone-länken", (await href()) === "#tappass://flytta/" + "1".repeat(32)); await p.close();
+p = await open("s=move&m=no_card"); check("flytta: inga stämplar här", await p.getByText("tryck på Öppna kortet", { exact: false }).isVisible()); await p.close();
+p = await open("s=move&m=network"); check("flytta: nätfel med försök igen", await p.getByRole("button", { name: "Försök igen" }).isVisible()); await p.close();
+p = await open("s=move&p=other"); check("flytta: dator", await p.getByRole("heading", { name: "Öppna sidan i telefonen" }).isVisible() && (await log(p)).length === 0); await p.close();
+p = await open("s=move&p=android&lang=en"); check("flytta: engelska", await p.getByRole("heading", { name: "Move your stamps to the app" }).isVisible()); await p.close();
+
 // 10. Nätfel → försök igen
 p = await open("s=network");
 check("nätfel visas", await p.getByRole("heading", { name: "Något gick fel" }).isVisible());

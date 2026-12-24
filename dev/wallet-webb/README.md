@@ -8,6 +8,7 @@ Källan är Lovable-projektet (tappass.se). Filerna under `src/` är exakta kopi
 - `src/components/webcard/WebCard.tsx` – sidorna: stämpling, kortet, inlösen, sifferkod, Google Wallet-knappen
 - `src/routes/t.$.tsx`, `src/routes/kort.$slug.tsx`, `src/routes/w.$serial.tsx` – tappass.se/t/…, /kort/… och /w/…
 - Startsidan (2026-12-24): Wallet-knappen ger stämpeln och öppnar Wallet direkt, "Nej tack, bara stämpeln" är valfritt. I Snapchat, Instagram m.fl. visas "Öppna sidan i Safari/Chrome" med "Kopiera länken".
+- `src/routes/flytta.tsx` + `src/components/webcard/MoveToApp.tsx` – tappass.se/flytta: engångskod och länken som öppnar appen (v22)
 - `src/assets/wallet/` – Googles officiella knappar (sv, en)
 
 ## Testmiljön (`harness/`)
@@ -17,7 +18,7 @@ Vite + React med låtsas-API (`src/harness.tsx`), inga anrop till produktion.
 ```bash
 cd harness && ./sync.sh && npm install
 npx vite &            # http://127.0.0.1:5199
-node test.mjs         # funktionstest, 49 kontroller (kräver /usr/bin/google-chrome)
+node test.mjs         # funktionstest, 60 kontroller (kräver /usr/bin/google-chrome)
 node shots.mjs        # skärmbilder till harness/shots/
 ```
 
