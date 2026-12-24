@@ -38,10 +38,12 @@ const SV = {
   startTitle: (name: string | null) => (name ? `Samla stämplar hos ${name}` : "Din stämpel väntar"),
   startBody: "Ta stämpeln här direkt – ingen app behövs.",
   startWallet: "Du får stämpeln och kortet sparas i Google Wallet. Ingen app behövs.",
-  startApple: "Du får stämpeln och kortet sparas i Apple Wallet. Ingen app behövs.",
+  // Så heter Apple Wallet på svenska iPhones, och så står det på Apples svenska märke
+  appleName: "Apple Plånbok",
+  startApple: "Du får stämpeln och kortet sparas i Apple Plånbok. Ingen app behövs.",
   justStamp: "Nej tack, bara stämpeln",
   openingGoogle: "Öppnar Google Wallet …",
-  openingApple: "Öppnar Apple Wallet …",
+  openingApple: "Öppnar Apple Plånbok …",
   inAppTitle: (browser: string) => `Öppna sidan i ${browser}`,
   inAppStart: (browser: string, wallet: string) =>
     `Du är i en annan apps webbläsare, och den kan inte spara kortet i ${wallet}. Kopiera länken och klistra in den i ${browser}.`,
@@ -126,9 +128,9 @@ const SV = {
   walletAdd: "Spara kortet – det uppdateras av sig självt när du stämplar.",
   walletFailed: "Det gick inte att spara kortet i Google Wallet just nu.",
   walletAlt: "Lägg till i Google Wallet",
-  appleAdded: "Kortet i Apple Wallet uppdateras av sig självt.",
-  appleFailed: "Det gick inte att hämta kortet till Apple Wallet just nu.",
-  appleAlt: "Lägg till i Apple Wallet",
+  appleAdded: "Kortet i Apple Plånbok uppdateras av sig självt.",
+  appleFailed: "Det gick inte att hämta kortet till Apple Plånbok just nu.",
+  appleAlt: "Lägg till i Apple Plånbok",
   moveTitle: "Vill du samla i appen?",
   moveBody: "Flytta stämplarna till TapPass-appen. Kortet i Wallet fortsätter att uppdateras.",
   moveButton: "Flytta till appen",
@@ -143,6 +145,7 @@ const EN: Copy = {
     name ? `Collect stamps at ${name}` : "Your stamp is waiting",
   startBody: "Take the stamp right here – no app needed.",
   startWallet: "You get the stamp and the card is saved in Google Wallet. No app needed.",
+  appleName: "Apple Wallet",
   startApple: "You get the stamp and the card is saved in Apple Wallet. No app needed.",
   justStamp: "No thanks, just the stamp",
   openingGoogle: "Opening Google Wallet …",
@@ -1194,7 +1197,7 @@ function CardScreen(props: {
       {appleOn && props.inApp ? (
         <div className="mt-6 text-center">
           <p className="text-sm leading-relaxed text-[var(--canvas)]/75">
-            {copy.inAppCard("Safari", "Apple Wallet")}
+            {copy.inAppCard("Safari", copy.appleName)}
           </p>
           <CopyLink copy={copy} browser="Safari" getLink={getCardLink} />
         </div>
@@ -1319,7 +1322,7 @@ export function TapFlow(props: {
     return <ErrorView result={event} copy={copy} onRetry={() => void run(true)} />;
   if (phase === "start") {
     const wallet = walletFor(props.platform, props.walletTest);
-    const walletName = wallet === "apple" ? "Apple Wallet" : "Google Wallet";
+    const walletName = wallet === "apple" ? copy.appleName : "Google Wallet";
     const browser = props.platform === "ios" ? "Safari" : "Chrome";
     const moveOver = props.inApp && wallet !== null;
     const start = (save: boolean) => {
