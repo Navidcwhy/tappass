@@ -36,6 +36,8 @@ import AccountSheet from "./src/components/AccountSheet";
 import BirthdaySheet, { PINK } from "./src/components/BirthdaySheet";
 import { bannerText } from "./src/lib/birthday";
 import InviteSheet from "./src/components/InviteSheet";
+import MoveSheet from "./src/components/MoveSheet";
+import { MOVE_URL, moveCodeFromUrl } from "./src/lib/walletmove";
 import { INVITE_STAMPS, unseenText } from "./src/lib/invite";
 import StampSheet from "./src/components/StampSheet";
 import Snackbar from "./src/components/Snackbar";
@@ -178,6 +180,7 @@ export default function App() {
   // Födelsedagspresent (v15): birthday_status för kontot (null = inget konto / inte hämtat)
   const [birthday, setBirthdayState] = useState(null);
   const [birthdayOpen, setBirthdayOpen] = useState(false);
+  const [moveCode, setMoveCode] = useState(null);   // v22: engångskod för flytten från Wallet
   // Bjud in en vän (v16): invite_status (null = inte hämtat / server före v16)
   const [invite, setInviteState] = useState(null);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -547,6 +550,8 @@ export default function App() {
 
   // Tag is tapped via NFC deep-link (https://tappass.se/t/<token>[?e=…&c=…]) or local simulate
   const handleUrl = useCallback((url) => {
+    const move = moveCodeFromUrl(url);   // v22: tappass://flytta/<kod> från tappass.se/flytta
+    if (move) { setTab("home"); setMoveCode(move); return; }
     const tag = tagFromUrl(url);
     if (!tag) return;
     sendTagTap(tag);
@@ -658,6 +663,9 @@ export default function App() {
     if (ev.redeemed) { loadInvite(); if (ev.redeemed.status === "rewarded") refreshWallet(); }
   };
 
+  // v22: stämplar flyttade från Google/Apple Wallet
+  const onMoved = () => { refreshWallet(); loadInvite(); };
+
   const titles = { home: "Dina kort", wheel: "Dagens hjul", discover: "Ställen" };
   // Pricken på Hjul: oupphämtad vinst, eller ett snurr som faktiskt kan ge något i
   // kundens stad (inte när kunden redan har dubbelstämpel hos alla ställen där).
@@ -721,6 +729,7 @@ export default function App() {
               inviteHint={showInviteHint}
               onInvite={invite ? () => setInviteOpen(true) : null}
               onDismissInvite={onDismissInvite}
+              onMoveFromWallet={openMovePage}
             />
           ) : tab === "wheel" ? (
             <DailyWheel
@@ -760,6 +769,7 @@ export default function App() {
         <AccountSheet visible={accountOpen} account={account} onChanged={onAccountChanged} onClose={() => setAccountOpen(false)}
           birthday={birthday} birthdayOn={birthdayOn} birthdayOffered={birthdayOffered} />
         <BirthdaySheet visible={birthdayOpen} status={birthday} cafes={allCafes} registerRedeem={registerRedeem} onChanged={loadBirthday} onClose={() => setBirthdayOpen(false)} />
+        <MoveSheet code={moveCode} onMoved={onMoved} onClose={() => setMoveCode(null)} />
         <InviteSheet visible={inviteOpen} status={invite} onChanged={onInviteChanged} onClose={() => setInviteOpen(false)} />
       </SafeAreaView>
     </SafeAreaProvider>
@@ -815,14 +825,14 @@ function SeasonChip({ season }) {
   );
 }
 
-function HomeTab({ readyCards, pendingCards, progressCards, filter, setFilter, onOpenReward, onFindPlaces, onSimulate, cafes, scrollY, listH, season, quietKey, savings, savingsHold, savingsKey, synced, accountHint, onAccountHint, onDismissHint, birthdayBanner, onOpenBirthday, inviteHint, onInvite, onDismissInvite }) {
+function HomeTab({ readyCards, pendingCards, progressCards, filter, setFilter, onOpenReward, onFindPlaces, onSimulate, cafes, scrollY, listH, season, quietKey, savings, savingsHold, savingsKey, synced, accountHint, onAccountHint, onDismissHint, birthdayBanner, onOpenBirthday, inviteHint, onInvite, onDismissInvite, onMoveFromWallet }) {
   const all = [...readyCards, ...pendingCards, ...progressCards];
   const rewardCount = readyCards.length + pendingCards.length;
   const f = rewardCount > 0 ? filter : "all";
   const shown = f === "ready" ? [...readyCards, ...pendingCards] : all;
 
   if (all.length === 0) {
-    return <EmptyHome onFindPlaces={onFindPlaces} onSimulate={onSimulate} cafes={cafes} onInviteCode={onInvite} />;
+    return <EmptyHome onFindPlaces={onFindPlaces} onSimulate={onSimulate} cafes={cafes} onInviteCode={onInvite} onMoveFromWallet={onMoveFromWallet} />;
   }
 
   return (
@@ -838,6 +848,7 @@ function HomeTab({ readyCards, pendingCards, progressCards, filter, setFilter, o
       <CardStack cards={shown} onOpenReward={onOpenReward} scrollY={scrollY} viewH={listH} quietKey={quietKey} />
       {accountHint && <AccountHint onOpen={onAccountHint} onDismiss={onDismissHint} />}
       {inviteHint && <InviteHint onOpen={onInvite} onDismiss={onDismissInvite} />}
+      <MoveLink onPress={onMoveFromWallet} style={{ marginTop: 12, alignSelf: "center" }} />
       {__DEV__ && onSimulate && <DevSimulate cafes={cafes} onSimulate={onSimulate} />}
     </View>
   );
@@ -902,7 +913,18 @@ function AccountHint({ onOpen, onDismiss }) {
   );
 }
 
-function EmptyHome({ onFindPlaces, onSimulate, cafes, onInviteCode }) {
+// Stämplar från Google eller Apple Wallet (v22): sidan öppnas i webbläsaren där de togs
+const openMovePage = () => { Linking.openURL(MOVE_URL).catch(() => {}); };
+function MoveLink({ onPress, style }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="link" style={[{ minHeight: 44, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 }, style]}>
+      <Text style={{ fontFamily: FONT.bold, fontSize: 15, color: T.primary }}>Har du stämplar i Google eller Apple Wallet?</Text>
+      <Icon name="external" size={16} color={T.primary} />
+    </Pressable>
+  );
+}
+
+function EmptyHome({ onFindPlaces, onSimulate, cafes, onInviteCode, onMoveFromWallet }) {
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 32 }}>
       <View style={{ width: 240, height: 210 }}>
@@ -928,6 +950,7 @@ function EmptyHome({ onFindPlaces, onSimulate, cafes, onInviteCode }) {
           <Text style={{ fontFamily: FONT.bold, fontSize: 15, color: T.primary }}>Har du en kod från en vän?</Text>
         </Pressable>
       )}
+      <MoveLink onPress={onMoveFromWallet} style={{ marginTop: onInviteCode ? 0 : 10 }} />
       {__DEV__ && onSimulate && <DevSimulate cafes={cafes} onSimulate={onSimulate} />}
     </View>
   );
