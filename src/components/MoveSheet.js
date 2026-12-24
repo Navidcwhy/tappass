@@ -18,6 +18,7 @@ export default function MoveSheet({ code, onMoved, onClose }) {
   const insets = useSafeAreaInsets();
   const rise = useRef(new Animated.Value(0)).current;
   const seq = useRef(0);
+  const lost = useRef(false);   // svaret på en bekräftad flytt kom aldrig fram
   const [phase, setPhase] = useState("loading");   // loading | confirm | moving | done | error
   const [cards, setCards] = useState([]);
   const [moved, setMoved] = useState(0);
@@ -36,7 +37,10 @@ export default function MoveSheet({ code, onMoved, onClose }) {
   const move = async () => {
     const id = ++seq.current;
     setPhase("moving"); setError(null);
-    const r = await claimWalletMove(code, true);
+    let r = await claimWalletMove(code, true);
+    // Koden är förbrukad efter ett tappat svar: då gjordes flytten redan förra gången
+    if (!r.ok && r.error === "expired" && lost.current) r = { ok: true, moved_stamps: cards.reduce((n, c) => n + c.stamps, 0) };
+    if (!r.ok && canRetryMove(r.error)) lost.current = true;
     if (r.ok && onMoved) onMoved();   // även om arket hunnit stängas
     if (id !== seq.current) return;
     if (!r.ok) {
@@ -51,7 +55,7 @@ export default function MoveSheet({ code, onMoved, onClose }) {
 
   useEffect(() => {
     if (!code) { seq.current++; return; }
-    setCards([]); setMoved(0);
+    setCards([]); setMoved(0); lost.current = false;
     rise.setValue(0);
     Animated.timing(rise, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     preview();

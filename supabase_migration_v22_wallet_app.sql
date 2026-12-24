@@ -468,7 +468,10 @@ begin
   if jsonb_array_length(v_cards) = 0 then
     return jsonb_build_object('ok', false, 'error', 'no_card');
   end if;
-  delete from public.wallet_moves where user_id = v_user or expires_at < now();
+  -- Äldre koder gäller tills flytten är gjord (kunden kan växla mellan appen och webbläsaren), högst fem
+  delete from public.wallet_moves where expires_at < now();
+  delete from public.wallet_moves m where m.user_id = v_user and m.code_hash not in
+    (select n.code_hash from public.wallet_moves n where n.user_id = v_user order by n.created_at desc, n.code_hash limit 4);
   v_code := replace(gen_random_uuid()::text, '-', '');
   insert into public.wallet_moves(code_hash, user_id, expires_at)
     values (encode(sha256(convert_to(v_code, 'UTF8')), 'hex'), v_user, now() + interval '30 minutes');
