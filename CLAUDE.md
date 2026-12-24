@@ -378,7 +378,7 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
     - Ansökans text: "Loyalty stamp cards for cafes and restaurants in Sweden. Customers tap an NFC stamp at the till, collect stamps on tappass.se and save the card to Google Wallet."
     - Konsolen öppnas i Navids Chrome med fel konto (`xdragondoomx@gmail.com`) och visar då en registreringssida; byt konto (adressen får `/u/1/`). Konsolen varnar för att kontot har en enda admin.
   - **Navids önskemål 2026-12-24, ett steg i taget:**
-    1. Första stämpeln går direkt till Wallet. Klart i Lovable-utkastet `drft_01mam6bt9aepxbhsrk8h8es4dy` (commit `076429a`, fem filer), **inte publicerat**. Källkoden ligger på grenen `verktyg/wallet-webb` (49 kontroller).
+    1. Första stämpeln går direkt till Wallet. **Publicerat 2026-12-24 ca 15.33** på Navids "Publicera": utkastet `drft_01mam6bt9aepxbhsrk8h8es4dy`, projektets main `076429a` (fem filer), `deploy_project` `de80e3bc…`; den nya koden kontrollerad på tappass.se. Ej testat på en riktig telefon. Källkoden ligger på grenen `verktyg/wallet-webb` (49 kontroller).
        - Startsidans knapp är "Lägg till i Google Wallet" på Android. Den ger stämpeln och öppnar sedan Google Wallet efter 0,9 s. "Nej tack, bara stämpeln" finns under.
        - iPhone gör samma sak i testläge. `WALLET_START.apple` i `src/lib/webcard.ts` sätts till `true` när Apples märke är på plats.
        - Trycket behålls, eftersom robotar öppnar länkar: Snapchats förhandsvisning hämtade kortlänken två gånger 2026-12-24.
