@@ -367,15 +367,27 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
   - **Samma lucka som Google:** en inlösen med kod i panelen skickar ingen push. Kortet rättas när kunden öppnar det, drar för att uppdatera eller stämplar nästa gång.
   - **Knappen** visas bara på iPhone, i testläge (`?wallet=test`) eller när `wallet_settings.apple_wallet_live = '1'` (nu `'0'`). Den är en textknapp. Apple tillåter bara det officiella märket "Add to Apple Wallet", så det ska in innan knappen slås på för alla.
   - **Villkoren** (sv och en, 22 december 2026) beskriver Apple Wallet: Wallets id och aviseringsadress sparas tills kortet tas bort, och aviseringarna går via Apple.
-  - **Test:** 26 (SQL v21), 33 (kortet och signaturen, openssl), 38 (webbtjänsten och push, låtsas-APNs), 53 (webb-API:t, oförändrat) och 30 (sidorna). Ej testat: en riktig iPhone.
+  - **Test:** 26 (SQL v21), 33 (kortet och signaturen, openssl), 38 (webbtjänsten och push, låtsas-APNs), 53 (webb-API:t, oförändrat) och 30 (sidorna).
+  - **Riktig iPhone 2026-12-24:** kortet sparades i Apple Wallet via Safari på Navids frus iPhone, och telefonen registrerade sig hos webbtjänsten (201). Ej testat: uppdatering med push efter en andra stämpel.
+  - **Snapchat m.fl.:** första försöket öppnades i Snapchats webbläsare, som visade .pkpass-filen som råtext. Filen var felfri (rätt innehållstyp, kontrollsummor och signatur). Apparnas inbyggda webbläsare kan inte öppna Wallet-kort. En tapp på stämpeln öppnar telefonens vanliga webbläsare, så det gäller bara delade länkar.
   - **Fingeravtryck efter v21:** wallet_apple_drop_token `33309fad…`, wallet_apple_pass `0ed3595f…`, wallet_apple_register `09db3683…`, wallet_apple_tokens `a7f45121…`, wallet_apple_unregister `9aed16fe…`, wallet_apple_updated `8ef8bbca…`. v20:s funktioner var orörda.
 - **Nästa:**
-  - **Google Wallet är på för alla** sedan 2026-12-22 ca 18.50 (`google_wallet_live = '1'`, migrationen `google_wallet_live_on`). Stäng av med `'0'`. Ej testat: att spara kortet på en riktig telefon. Navids Samsung har appen, som tar tappass.se/t/-länkar och tapp på stämpeln, så "Öppna länkar som stöds" för TapPass stängs av under testet.
+  - **Google Wallet är på för alla** sedan 2026-12-22 ca 18.50 (`google_wallet_live = '1'`, migrationen `google_wallet_live_on`). Stäng av med `'0'`. Navid sparade testbutikens kort på sin Samsung 2026-12-24; ej testat är att det uppdateras efter en andra stämpel. Navids Samsung har appen, som tar tappass.se/t/-länkar och tapp på stämpeln, så "Öppna länkar som stöds" för TapPass stängs av under testet.
   - Så godkändes utgivaren:
     - Företagsprofilen fylldes i samma kväll: ny betalprofil för organisationen Folde.AI AB (Regnbågsvägen 5 B, 141 32 Huddinge, kontakt Navid Chowdhury; formuläret hade inget fält för organisationsnummer), appikonen som logga, MCC 5734 (7372 fanns inte), telefon +46 73 536 28 68, webbplats och supportsida tappass.se, e-post info@tappass.se. Profilen granskas av Google.
     - Ansökans text: "Loyalty stamp cards for cafes and restaurants in Sweden. Customers tap an NFC stamp at the till, collect stamps on tappass.se and save the card to Google Wallet."
     - Konsolen öppnas i Navids Chrome med fel konto (`xdragondoomx@gmail.com`) och visar då en registreringssida; byt konto (adressen får `/u/1/`). Konsolen varnar för att kontot har en enda admin.
-  - Apple-kortet testas på en iPhone (se Apple-kortet ovan). Navids fru testar. Sedan Apples officiella märke och `apple_wallet_live = '1'`.
+  - **Navids önskemål 2026-12-24, ett steg i taget:**
+    1. Första stämpeln går direkt till Wallet. Klart i Lovable-utkastet `drft_01mam6bt9aepxbhsrk8h8es4dy` (commit `076429a`, fem filer), **inte publicerat**. Källkoden ligger på grenen `verktyg/wallet-webb` (49 kontroller).
+       - Startsidans knapp är "Lägg till i Google Wallet" på Android. Den ger stämpeln och öppnar sedan Google Wallet efter 0,9 s. "Nej tack, bara stämpeln" finns under.
+       - iPhone gör samma sak i testläge. `WALLET_START.apple` i `src/lib/webcard.ts` sätts till `true` när Apples märke är på plats.
+       - Trycket behålls, eftersom robotar öppnar länkar: Snapchats förhandsvisning hämtade kortlänken två gånger 2026-12-24.
+       - Är en belöning redan klar öppnas inte Wallet av sig självt.
+       - I Snapchat, Instagram m.fl. visas "Öppna sidan i Safari/Chrome" med "Kopiera länken". Kortets länk (/w/…) tar med stämplarna.
+    2. Flytta från Wallet till appen: den som laddar ner appen ska kunna föra över stämplarna från sitt Wallet-kort (`merge_users` finns). Ej byggt.
+    3. Wallet som valfritt tillval i appen, där det går att svara nej. Stämplar från appen uppdaterar inte Wallet-kortet i dag. Ej byggt.
+    4. Designen på Google-kortet ses över.
+  - Apples officiella märke och sedan `apple_wallet_live = '1'`.
   - Startsidan: riktiga skärmbilder av appen, Google Wallet och Apple Wallet sida vid sida (Navids önskemål 2026-12-21), när båda korten är testade.
   - Miyabis tagg skrivs om till en URL-record med slumpad kod.
 - **Supabase-viloläge (gratisplanen):** 2026-12-11 svarade projektet "hibernated and will wake on next supported request", och SQL via kopplingen gav lösenordsfel tills databasen vaknat.
