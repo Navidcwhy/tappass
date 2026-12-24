@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Clock, Gift, Loader2, Sparkles } from "lucide-react";
+import { Check, Clock, Copy as CopyIcon, Gift, Loader2, Sparkles } from "lucide-react";
 import wordmarkDark from "../../assets/brand/tappass-wordmark-dark-bg.svg";
 import googleWalletSv from "../../assets/wallet/google-wallet-sv.svg";
 import googleWalletEn from "../../assets/wallet/google-wallet-en.svg";
 import {
   NETWORK,
+  cardLink,
   carryAfter,
   clockText,
   crossedReward,
@@ -12,6 +13,7 @@ import {
   nextReward,
   readyOptions,
   tone,
+  walletFor,
   type Platform,
   type RewardOption,
   type TapResult,
@@ -33,8 +35,21 @@ type Widen<T> = {
 const SV = {
   startTitle: (name: string | null) => (name ? `Samla stämplar hos ${name}` : "Din stämpel väntar"),
   startBody: "Ta stämpeln här direkt – ingen app behövs.",
-  startWallet: "Kortet kan sparas i Google Wallet och uppdateras av sig självt.",
-  startApple: "Kortet kan sparas i Apple Wallet och uppdateras av sig självt.",
+  startWallet: "Du får stämpeln och kortet sparas i Google Wallet. Ingen app behövs.",
+  startApple: "Du får stämpeln och kortet sparas i Apple Wallet. Ingen app behövs.",
+  justStamp: "Nej tack, bara stämpeln",
+  openingGoogle: "Öppnar Google Wallet …",
+  openingApple: "Öppnar Apple Wallet …",
+  inAppTitle: (browser: string) => `Öppna sidan i ${browser}`,
+  inAppStart: (browser: string, wallet: string) =>
+    `Du är i en annan apps webbläsare, och den kan inte spara kortet i ${wallet}. Kopiera länken och klistra in den i ${browser}.`,
+  inAppCard: (browser: string, wallet: string) =>
+    `Den här webbläsaren kan inte spara kortet i ${wallet}. Kopiera länken och klistra in den i ${browser}, så följer stämplarna med.`,
+  copyLink: "Kopiera länken",
+  copied: (browser: string) => `Kopierad – klistra in den i ${browser}`,
+  copyManual: "Håll fingret på länken för att kopiera den:",
+  copyFailed: "Länken gick inte att hämta just nu. Försök igen.",
+  stampHere: "Ta stämpeln här ändå",
   startButton: "Ta stämpeln",
   cookie:
     "Vi sparar ett anonymt id i en kaka i den här webbläsaren så att kortet känns igen nästa gång.",
@@ -121,8 +136,21 @@ const EN: Copy = {
   startTitle: (name: string | null) =>
     name ? `Collect stamps at ${name}` : "Your stamp is waiting",
   startBody: "Take the stamp right here – no app needed.",
-  startWallet: "You can save the card in Google Wallet and it updates by itself.",
-  startApple: "You can save the card in Apple Wallet and it updates by itself.",
+  startWallet: "You get the stamp and the card is saved in Google Wallet. No app needed.",
+  startApple: "You get the stamp and the card is saved in Apple Wallet. No app needed.",
+  justStamp: "No thanks, just the stamp",
+  openingGoogle: "Opening Google Wallet …",
+  openingApple: "Opening Apple Wallet …",
+  inAppTitle: (browser: string) => `Open this page in ${browser}`,
+  inAppStart: (browser: string, wallet: string) =>
+    `You are in another app's browser, and it can't save the card in ${wallet}. Copy the link and paste it in ${browser}.`,
+  inAppCard: (browser: string, wallet: string) =>
+    `This browser can't save the card in ${wallet}. Copy the link and paste it in ${browser}, and your stamps come along.`,
+  copyLink: "Copy the link",
+  copied: (browser: string) => `Copied – paste it in ${browser}`,
+  copyManual: "Press and hold the link to copy it:",
+  copyFailed: "Couldn't get the link right now. Please try again.",
+  stampHere: "Take the stamp here anyway",
   startButton: "Take the stamp",
   cookie:
     "We store an anonymous ID in a cookie in this browser so your card is recognised next time.",
@@ -730,86 +758,202 @@ function CodeView({
   );
 }
 
+// Kör en gång när knappen visas (kunden valde Wallet redan på startsidan)
+function useAuto(auto: boolean, delay: number, run: () => Promise<void>) {
+  const done = useRef(false);
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    if (!auto || done.current) return;
+    const t = window.setTimeout(() => {
+      done.current = true;
+      void latest.current();
+    }, delay);
+    return () => window.clearTimeout(t);
+  }, [auto, delay]);
+}
+
+const GoogleWalletImage = ({ lang, copy }: { lang: Lang; copy: Copy }) => (
+  <img
+    src={lang === "en" ? googleWalletEn : googleWalletSv}
+    alt={copy.walletAlt}
+    className="mx-auto h-12 w-auto"
+  />
+);
+const GOOGLE_BUTTON =
+  "block w-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] disabled:opacity-60";
+// Textknapp i testläget. Apples officiella märke ska in innan knappen visas för alla.
+const APPLE_BUTTON =
+  "mx-auto flex min-h-12 items-center justify-center rounded-xl border border-white/30 bg-black px-6 py-3 font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] disabled:opacity-60";
+
+// Kunden är i en annan apps webbläsare: kopiera länken och öppna den i Safari eller Chrome
+function CopyLink({
+  copy,
+  browser,
+  getLink,
+}: {
+  copy: Copy;
+  browser: string;
+  getLink: () => Promise<string | null>;
+}) {
+  const [phase, setPhase] = useState<"idle" | "busy" | "copied" | "manual" | "failed">("idle");
+  const [link, setLink] = useState("");
+  const onCopy = async () => {
+    setPhase("busy");
+    const pending = getLink();
+    try {
+      // Safari kräver att kopieringen börjar i själva trycket, så länken skickas med som ett löfte
+      const blob = pending.then((l) => {
+        if (!l) throw new Error("no_link");
+        return new Blob([l], { type: "text/plain" });
+      });
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+      setPhase("copied");
+      return;
+    } catch {
+      /* nästa försök */
+    }
+    const l = await pending.catch(() => null);
+    if (!l) {
+      setPhase("failed");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(l);
+      setPhase("copied");
+    } catch {
+      setLink(l);
+      setPhase("manual");
+    }
+  };
+  return (
+    <div className="mt-5">
+      <button type="button" className={PRIMARY} disabled={phase === "busy"} onClick={onCopy}>
+        {phase === "copied" ? (
+          <Check className="h-5 w-5" aria-hidden="true" />
+        ) : (
+          <CopyIcon className="h-5 w-5" aria-hidden="true" />
+        )}
+        {copy.copyLink}
+      </button>
+      <p className="mt-2 min-h-5 text-center text-sm text-[var(--canvas)]/75" aria-live="polite">
+        {phase === "copied"
+          ? copy.copied(browser)
+          : phase === "manual"
+            ? copy.copyManual
+            : phase === "failed"
+              ? copy.copyFailed
+              : ""}
+      </p>
+      {phase === "manual" ? (
+        <p className="mt-2 select-all break-all rounded-xl border border-white/15 p-3 text-sm">
+          {link}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function GoogleWalletButton({
   lang,
   copy,
   added,
+  auto,
   onAdd,
 }: {
   lang: Lang;
   copy: Copy;
   added: boolean;
+  auto: boolean;
   onAdd: () => Promise<boolean>;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(auto);
   const [failed, setFailed] = useState(false);
+  const add = async () => {
+    setBusy(true);
+    setFailed(false);
+    const ok = await onAdd();
+    if (!ok) {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+  // Stämpeln hinner synas innan Google öppnas
+  useAuto(auto, 900, add);
+  // Tillbaka från Google: sidan kan komma ur webbläsarens minne med knappen låst
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
   return (
     <div className="mt-6">
       <button
         type="button"
         disabled={busy}
         aria-label={copy.walletAlt}
-        className="block w-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] disabled:opacity-60"
-        onClick={async () => {
-          setBusy(true);
-          setFailed(false);
-          const ok = await onAdd();
-          if (!ok) {
-            setFailed(true);
-            setBusy(false);
-          }
-        }}
+        className={GOOGLE_BUTTON}
+        onClick={() => void add()}
       >
-        <img
-          src={lang === "en" ? googleWalletEn : googleWalletSv}
-          alt={copy.walletAlt}
-          className="mx-auto h-12 w-auto"
-        />
+        <GoogleWalletImage lang={lang} copy={copy} />
       </button>
       <p
         className="mt-2 text-center text-sm text-[var(--canvas)]/65"
         role={failed ? "alert" : undefined}
       >
-        {failed ? copy.walletFailed : added ? copy.walletAdded : copy.walletAdd}
+        {failed
+          ? copy.walletFailed
+          : busy
+            ? copy.openingGoogle
+            : added
+              ? copy.walletAdded
+              : copy.walletAdd}
       </p>
     </div>
   );
 }
 
-// Textknapp i testläget. Apples officiella märke ska in innan knappen visas för alla.
 function AppleWalletButton({
   copy,
   added,
+  auto,
   onAdd,
 }: {
   copy: Copy;
   added: boolean;
+  auto: boolean;
   onAdd: () => Promise<boolean>;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(auto);
   const [failed, setFailed] = useState(false);
+  const add = async () => {
+    setBusy(true);
+    setFailed(false);
+    const ok = await onAdd();
+    if (!ok) setFailed(true);
+    // iPhonen visar kortet ovanpå sidan, så knappen ska gå att trycka på igen
+    setBusy(false);
+  };
+  // Direkt: Safari öppnar kortet utan fråga så länge trycket är färskt
+  useAuto(auto, 0, add);
   return (
     <div className="mt-6">
-      <button
-        type="button"
-        disabled={busy}
-        className="mx-auto flex min-h-12 items-center justify-center rounded-xl border border-white/30 bg-black px-6 py-3 font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)] disabled:opacity-60"
-        onClick={async () => {
-          setBusy(true);
-          setFailed(false);
-          const ok = await onAdd();
-          if (!ok) setFailed(true);
-          // iPhonen visar kortet ovanpå sidan, så knappen ska gå att trycka på igen
-          setBusy(false);
-        }}
-      >
+      <button type="button" disabled={busy} className={APPLE_BUTTON} onClick={() => void add()}>
         {copy.appleAlt}
       </button>
       <p
         className="mt-2 text-center text-sm text-[var(--canvas)]/65"
         role={failed ? "alert" : undefined}
       >
-        {failed ? copy.appleFailed : added ? copy.appleAdded : copy.walletAdd}
+        {failed
+          ? copy.appleFailed
+          : busy
+            ? copy.openingApple
+            : added
+              ? copy.appleAdded
+              : copy.walletAdd}
       </p>
     </div>
   );
@@ -839,8 +983,10 @@ function CardScreen(props: {
   fresh?: number;
   appLinks?: ReactNode;
   walletTest: boolean;
+  inApp: boolean;
+  autoWallet?: boolean; // kunden valde Wallet på startsidan
 }) {
-  const { api, state, setState, token } = props;
+  const { api, state, setState, token, walletTest } = props;
   const copy = COPY[props.lang];
   const card = state.card as WebCard;
   const [busy, setBusy] = useState(false);
@@ -961,9 +1107,20 @@ function CardScreen(props: {
     return false;
   }, [api, card.slug]);
 
+  const getCardLink = useCallback(async () => {
+    const r = await api
+      .apple(card.slug)
+      .catch(() => ({ ok: false }) as { ok: boolean; passUrl?: string });
+    return r.ok && r.passUrl ? cardLink(r.passUrl, window.location.origin, walletTest) : null;
+  }, [api, card.slug, walletTest]);
+
   const closeDone = useCallback(() => setDone(null), []);
   const crossed = props.event?.ok ? crossedReward(card, props.event.stamps_added ?? 1) : null;
   const showPanel = readyOptions(card).length > 0 && !hidden;
+  const googleOn = props.platform !== "ios" && (!!state.live?.google || walletTest);
+  const appleOn = props.platform === "ios" && (!!state.live?.apple || walletTest);
+  // En klar belöning visas först: då öppnas inte Wallet av sig självt
+  const auto = !!props.autoWallet && readyOptions(card).length === 0;
 
   return (
     <>
@@ -984,16 +1141,30 @@ function CardScreen(props: {
           dismissLabel={crossed && !crossed.full ? copy.keepCollecting : copy.notNow}
         />
       ) : null}
-      {props.platform !== "ios" && (state.live?.google || props.walletTest) ? (
+      {googleOn ? (
         <GoogleWalletButton
           lang={props.lang}
           copy={copy}
           added={state.wallet?.google ?? false}
+          auto={auto}
           onAdd={onAddWallet}
         />
       ) : null}
-      {props.platform === "ios" && (state.live?.apple || props.walletTest) ? (
-        <AppleWalletButton copy={copy} added={state.wallet?.apple ?? false} onAdd={onAddApple} />
+      {appleOn && !props.inApp ? (
+        <AppleWalletButton
+          copy={copy}
+          added={state.wallet?.apple ?? false}
+          auto={auto}
+          onAdd={onAddApple}
+        />
+      ) : null}
+      {appleOn && props.inApp ? (
+        <div className="mt-6 text-center">
+          <p className="text-sm leading-relaxed text-[var(--canvas)]/75">
+            {copy.inAppCard("Safari", "Apple Wallet")}
+          </p>
+          <CopyLink copy={copy} browser="Safari" getLink={getCardLink} />
+        </div>
       ) : null}
       {props.appLinks}
       {confirm ? (
@@ -1030,8 +1201,10 @@ export function TapFlow(props: {
   cafeName: string | null;
   appLinks: ReactNode;
   walletTest: boolean;
+  inApp: boolean;
 }) {
   const copy = COPY[props.lang];
+  const [autoWallet, setAutoWallet] = useState(false);
   const [phase, setPhase] = useState<"loading" | "start" | "working" | "done" | "error">("loading");
   const [state, setState] = useState<WebState | null>(null);
   const [event, setEvent] = useState<TapResult | null>(null);
@@ -1097,25 +1270,66 @@ export function TapFlow(props: {
   if (phase === "error")
     return <ErrorView result={event} copy={copy} onRetry={() => void run(true)} />;
   if (phase === "start") {
+    const wallet = walletFor(props.platform, props.walletTest);
+    const walletName = wallet === "apple" ? "Apple Wallet" : "Google Wallet";
+    const browser = props.platform === "ios" ? "Safari" : "Chrome";
+    const moveOver = props.inApp && wallet !== null;
+    const start = (save: boolean) => {
+      setAutoWallet(save);
+      void run(true);
+    };
     return (
       <div className="flex flex-1 flex-col justify-center">
         <p className="label-eyebrow text-[var(--lime)]">TAPPASS</p>
         <h1 className="mt-4 text-5xl font-semibold leading-[1.04]">
-          {copy.startTitle(props.cafeName)}
+          {moveOver ? copy.inAppTitle(browser) : copy.startTitle(props.cafeName)}
         </h1>
         <p className="mt-5 text-lg leading-relaxed text-[var(--canvas)]/80">
-          {copy.startBody}
-          {props.walletTest
-            ? ` ${props.platform === "ios" ? copy.startApple : copy.startWallet}`
-            : ""}
+          {moveOver
+            ? copy.inAppStart(browser, walletName)
+            : wallet === "apple"
+              ? copy.startApple
+              : wallet === "google"
+                ? copy.startWallet
+                : copy.startBody}
         </p>
-        <button
-          type="button"
-          className={PRIMARY + " mt-8 glow-pulse"}
-          onClick={() => void run(true)}
-        >
-          {copy.startButton}
-        </button>
+        {moveOver ? (
+          <CopyLink
+            copy={copy}
+            browser={browser}
+            getLink={() => Promise.resolve(window.location.href)}
+          />
+        ) : wallet === "google" ? (
+          <button
+            type="button"
+            aria-label={copy.walletAlt}
+            className={GOOGLE_BUTTON + " mt-8"}
+            onClick={() => start(true)}
+          >
+            <GoogleWalletImage lang={props.lang} copy={copy} />
+          </button>
+        ) : wallet === "apple" ? (
+          <button type="button" className={APPLE_BUTTON + " mt-8"} onClick={() => start(true)}>
+            {copy.appleAlt}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={PRIMARY + " mt-8 glow-pulse"}
+            onClick={() => start(false)}
+          >
+            {copy.startButton}
+          </button>
+        )}
+        {wallet ? (
+          <button
+            type="button"
+            className="mt-4 min-h-12 w-full rounded-xl px-5 py-3 font-semibold text-[var(--canvas)] underline decoration-[var(--lime)] underline-offset-4"
+            onClick={() => start(false)}
+          >
+            {moveOver ? copy.stampHere : copy.justStamp}
+          </button>
+        ) : null}
         <p className="mt-4 text-xs leading-relaxed text-[var(--canvas)]/55">
           {copy.cookie}{" "}
           <a
@@ -1144,6 +1358,8 @@ export function TapFlow(props: {
       event={event}
       fresh={event?.ok ? (event.stamps_added === 2 ? 2 : 1) : 0}
       walletTest={props.walletTest}
+      inApp={props.inApp}
+      autoWallet={autoWallet}
       appLinks={<div className="mt-8 border-t border-white/10 pt-6">{props.appLinks}</div>}
     />
   ) : null;
@@ -1156,6 +1372,7 @@ export function CardFlow(props: {
   lang: Lang;
   platform: Platform;
   walletTest: boolean;
+  inApp: boolean;
 }) {
   const copy = COPY[props.lang];
   const [state, setState] = useState<WebState | null>(null);
@@ -1195,6 +1412,7 @@ export function CardFlow(props: {
       setState={setState}
       token={null}
       walletTest={props.walletTest}
+      inApp={props.inApp}
     />
   );
 }

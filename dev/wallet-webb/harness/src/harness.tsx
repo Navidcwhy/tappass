@@ -16,6 +16,10 @@ const scenario = new URLSearchParams(location.hash.slice(1)).get("s") ?? "start"
 const liveGoogle = new URLSearchParams(location.hash.slice(1)).get("l") !== "0";
 const liveApple = new URLSearchParams(location.hash.slice(1)).get("a") === "1";
 const appleFail = new URLSearchParams(location.hash.slice(1)).get("af") === "1";
+const q = new URLSearchParams(location.hash.slice(1));
+const inApp = q.get("in") === "1";
+const walletTest = q.get("w") === "1";
+const lang = (q.get("lang") ?? "sv") as "sv" | "en";
 const platform = (new URLSearchParams(location.hash.slice(1)).get("p") ?? "android") as "android" | "ios" | "other";
 const log: string[] = [];
 (window as any).__log = log;
@@ -24,7 +28,7 @@ const api: WebApi = {
   async tap(token, start) {
     log.push(`tap ${token} ${start}`);
     switch (scenario) {
-      case "start": return start ? st(jernet(1), { ok: true, stamps: 1, stamps_added: 1, complete: false }) : { ...st(null), needsStart: true };
+      case "start": return start ? st(q.get("tier1") ? jernet(3) : jernet(1), { ok: true, stamps: 1, stamps_added: 1, complete: false }) : { ...st(null), needsStart: true };
       case "first": return st(jernet(1), { ok: true, stamps: 1, stamps_added: 1, complete: false });
       case "tier": card = jernet(3); return st(card, { ok: true, stamps: 3, stamps_added: 1, complete: false }, true);
       case "full": case "wrongtag": card = jernet(9); return st(card, { ok: true, stamps: 9, stamps_added: 1, complete: true, carry_over: 0 }, true);
@@ -49,14 +53,14 @@ const api: WebApi = {
     const at = tier ?? 9; const carry = Math.max(0, card.stamps - at); card = jernet(carry);
     return st(card, { ok: true, reward: at === 3 ? "10 % på maten" : at === 5 ? "Gratis efterrätt" : "Gratis efterrätt + 15 % rabatt", carry_over: carry, stamps: carry }, true); },
   async google(slug) { log.push(`google ${slug}`); return { ok: true, saveUrl: "#saved" }; },
-  async apple(slug) { log.push(`apple ${slug}`); return appleFail ? { ok: false } : { ok: true, passUrl: "#pass" }; },
+  async apple(slug) { log.push(`apple ${slug}`); return appleFail ? { ok: false } : { ok: true, passUrl: inApp ? `https://x.supabase.co/functions/v1/wallet/apple/pass/${"a".repeat(32)}?k=${"b".repeat(64)}` : "#pass" }; },
 };
 if (scenario === "card" || scenario === "nocard" || scenario === "code-redeemed") card = jernet(9);
-const appLinks = <AppLinks lang="sv" platform={platform} storeUrl="#store" openUrl={platform === "other" ? null : "#open"} />;
+const appLinks = <AppLinks lang={lang} platform={platform} storeUrl="#store" openUrl={platform === "other" ? null : "#open"} />;
 createRoot(document.getElementById("root")!).render(
-  <WebShell lang="sv">
+  <WebShell lang={lang}>
     {scenario === "card" || scenario === "nocard" || scenario === "code-redeemed"
-      ? <CardFlow api={api} slug="jernet" lang="sv" platform={platform} walletTest={false} />
-      : <TapFlow api={api} token="jernet-ab12cd34" lang="sv" platform={platform} cafeName="Brasserie Jernet" appLinks={appLinks} walletTest={false} />}
+      ? <CardFlow api={api} slug="jernet" lang={lang} platform={platform} walletTest={walletTest} inApp={inApp} />
+      : <TapFlow api={api} token="jernet-ab12cd34" lang={lang} platform={platform} cafeName="Brasserie Jernet" appLinks={appLinks} walletTest={walletTest} inApp={inApp} />}
   </WebShell>,
 );

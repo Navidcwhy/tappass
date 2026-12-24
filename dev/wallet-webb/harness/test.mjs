@@ -87,13 +87,86 @@ await p.waitForTimeout(400);
 check("Google-knappen", (await log(p)).includes("google jernet") && (await p.evaluate(() => location.hash)) === "#saved");
 await p.close();
 
-// 8. Första besöket: ingen stämpel förrän kunden trycker
-p = await open("s=start");
+// 8. Första besöket på dator: ingen stämpel förrän kunden trycker
+const G = { name: "Lägg till i Google Wallet" };
+const hash = (p) => p.evaluate(() => location.hash);
+p = await open("s=start&p=other");
 check("utan kaka: ingen stämpel", JSON.stringify(await log(p)) === JSON.stringify(["tap jernet-ab12cd34 false"]));
 await p.getByRole("button", { name: "Ta stämpeln" }).click();
 await p.waitForTimeout(400);
 check("Ta stämpeln stämplar", (await log(p)).includes("tap jernet-ab12cd34 true") && await p.getByText("+1 stämpel").isVisible());
+await p.waitForTimeout(1200);
+check("dator: Wallet öppnas inte av sig självt", !(await log(p)).includes("google jernet"));
 await p.close();
+
+// 8b. Android: ett tryck ger stämpeln och öppnar Google Wallet
+p = await open("s=start&p=android");
+check("Android: ingen stämpel före trycket", JSON.stringify(await log(p)) === JSON.stringify(["tap jernet-ab12cd34 false"]));
+check("Android: Google-knappen på startsidan", await p.getByRole("button", G).isVisible() && (await p.getByRole("button", { name: "Ta stämpeln", exact: true }).count()) === 0);
+await p.getByRole("button", G).click();
+await p.waitForTimeout(500);
+check("Android: stämpeln syns först", await p.getByText("+1 stämpel").isVisible() && await p.getByText("Öppnar Google Wallet …").isVisible() && !(await log(p)).includes("google jernet"));
+await p.waitForTimeout(1000);
+check("Android: Google Wallet öppnas en gång", (await hash(p)) === "#saved" && (await log(p)).filter((x) => x === "google jernet").length === 1, JSON.stringify(await log(p)));
+await p.close();
+p = await open("s=start&p=android");
+await p.getByRole("button", { name: "Nej tack, bara stämpeln" }).click();
+await p.waitForTimeout(1600);
+check("Android: nej tack ger bara stämpeln", (await log(p)).includes("tap jernet-ab12cd34 true") && !(await log(p)).includes("google jernet") && await p.getByRole("button", G).isVisible());
+await p.close();
+p = await open("s=start&p=android&tier1=1");
+await p.getByRole("button", G).click();
+await p.waitForTimeout(1600);
+check("klar belöning: Wallet öppnas inte av sig självt", !(await log(p)).includes("google jernet") && await p.getByRole("button", { name: "Lös in nu" }).isVisible());
+await p.close();
+p = await open("s=start&p=android&l=0");
+await p.getByRole("button", G).click();
+await p.waitForTimeout(1600);
+check("Google avstängt på servern: bara stämpeln", !(await log(p)).includes("google jernet") && await p.getByText("+1 stämpel").isVisible());
+await p.close();
+
+// 8c. iPhone
+p = await open("s=start&p=ios");
+check("iPhone utan testläge: vanliga knappen", await p.getByRole("button", { name: "Ta stämpeln" }).isVisible() && (await p.getByRole("button", { name: "Lägg till i Apple Wallet" }).count()) === 0);
+await p.close();
+p = await open("s=start&p=ios&w=1");
+await p.getByRole("button", { name: "Lägg till i Apple Wallet" }).click();
+await p.waitForTimeout(700);
+check("iPhone testläge: stämpel och kortet direkt", (await hash(p)) === "#pass" && (await log(p)).join() === "tap jernet-ab12cd34 false,tap jernet-ab12cd34 true,apple jernet", (await log(p)).join());
+check("iPhone: knappen går att trycka på igen", await p.getByRole("button", { name: "Lägg till i Apple Wallet" }).isEnabled());
+await p.close();
+
+// 8d. Snapchat m.fl. (webbläsaren i en annan app)
+await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
+const clip = (p) => p.evaluate(() => navigator.clipboard.readText());
+p = await open("s=start&p=ios&w=1&in=1");
+check("i app: Öppna sidan i Safari", await p.getByRole("heading", { name: "Öppna sidan i Safari" }).isVisible());
+await p.getByRole("button", { name: "Kopiera länken" }).click();
+await p.waitForTimeout(400);
+check("i app: sidans länk kopierad", (await clip(p)) === p.url() && await p.getByText("Kopierad – klistra in den i Safari").isVisible(), await clip(p));
+check("i app: ingen stämpel än", (await log(p)).length === 1);
+await p.getByRole("button", { name: "Ta stämpeln här ändå" }).click();
+await p.waitForTimeout(700);
+check("i app: ingen Apple-knapp på kortet", (await p.getByRole("button", { name: "Lägg till i Apple Wallet" }).count()) === 0 && !(await log(p)).includes("apple jernet"));
+await p.getByRole("button", { name: "Kopiera länken" }).click();
+await p.waitForTimeout(500);
+check("i app: kortets länk kopierad", (await clip(p)) === `http://127.0.0.1:5199/w/${"a".repeat(32)}?k=${"b".repeat(64)}&wallet=test`, await clip(p));
+await p.close();
+p = await open("s=start&p=android&in=1&lang=en");
+check("i app Android: Chrome, engelska", await p.getByRole("heading", { name: "Open this page in Chrome" }).isVisible());
+await p.close();
+p = await open("s=first&p=ios&in=1&a=1&af=1");
+await p.getByRole("button", { name: "Kopiera länken" }).click();
+await p.waitForTimeout(500);
+check("i app: fel när länken inte går att hämta", await p.getByText("Länken gick inte att hämta just nu. Försök igen.").isVisible());
+await p.close();
+const ua = await (async () => { const q = await ctx.newPage(); await q.goto(base + "#s=start"); const r = await q.evaluate(async () => {
+  const m = await import("/src/app/lib/webcard.ts"); const f = m.inAppBrowser;
+  const ip = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ";
+  return { snap: f(ip + "Version/27.2 Mobile/15E148 Snapchat/14.30.0.59 (like Safari/8625.2.8.10.7, panda)"), safari: f(ip + "Version/27.2 Mobile/15E148 Safari/604.1"), crios: f(ip + "CriOS/159.0 Mobile/15E148 Safari/604.1"),
+    insta: f(ip + "Mobile/15E148 Instagram 400.0"), wk: f(ip + "Mobile/15E148"), wv: f("Mozilla/5.0 (Linux; Android 16; SM-S931B Build/X; wv) AppleWebKit/537.36 Version/4.0 Chrome/159 Mobile Safari/537.36"),
+    chrome: f("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36"), samsung: f("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/30.0 Chrome/140 Mobile Safari/537.36"), pc: f("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/159 Safari/537.36") }; }); await q.close(); return r; })();
+check("känner igen appars webbläsare", ua.snap && ua.insta && ua.wk && ua.wv && !ua.safari && !ua.crios && !ua.chrome && !ua.samsung && !ua.pc, JSON.stringify(ua));
 
 // 9. iPhone: ingen Google-knapp
 p = await open("s=first&p=ios");

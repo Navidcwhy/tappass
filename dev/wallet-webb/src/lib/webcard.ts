@@ -204,6 +204,36 @@ export type Platform = "android" | "ios" | "other";
 export const platformOf = (ua: string): Platform =>
   /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : "other";
 
+// Webbläsaren inuti en annan app (Snapchat, Instagram, Messenger …). Den kan inte öppna
+// Wallet-kort på iPhone och är inte inloggad på Google på Android.
+export function inAppBrowser(ua: string): boolean {
+  if (
+    /Snapchat|Instagram|FBAN|FBAV|FB_IAB|Messenger|musical_ly|BytedanceWebview|TikTok|LinkedInApp|Pinterest|Twitter/i.test(
+      ua,
+    )
+  )
+    return true;
+  if (/iPhone|iPad|iPod/i.test(ua)) return !/Safari\//.test(ua);
+  return /Android/i.test(ua) && /; wv\)/.test(ua);
+}
+
+// Vilken Wallet startsidan erbjuder innan första stämpeln. Servern avgör ändå om kortet går att
+// spara (state.live). Sätt apple till true när Apples officiella märke är på plats och
+// apple_wallet_live är '1'.
+export type WalletKind = "google" | "apple";
+const WALLET_START: Record<WalletKind, boolean> = { google: true, apple: false };
+export function walletFor(platform: Platform, test: boolean): WalletKind | null {
+  const kind = platform === "ios" ? "apple" : platform === "android" ? "google" : null;
+  return kind && (test || WALLET_START[kind]) ? kind : null;
+}
+
+// Kortets egen länk (tappass.se/w/<kort>?k=<nyckel>) ur adressen till Apple-kortet, så att
+// stämplarna följer med när kunden byter webbläsare.
+export function cardLink(passUrl: string, origin: string, test: boolean): string | null {
+  const m = /\/apple\/pass\/([a-f0-9]{32})\?k=([a-f0-9]{64})$/i.exec(passUrl);
+  return m ? `${origin}/w/${m[1]}?k=${m[2]}${test ? "&wallet=test" : ""}` : null;
+}
+
 // Testläge för Wallet-knapparna innan de är på för alla: ?wallet=test slår på dem i den här
 // webbläsaren (Google på Android och dator, Apple på iPhone), ?wallet=off stänger av dem.
 export function walletTestFlag(): boolean {

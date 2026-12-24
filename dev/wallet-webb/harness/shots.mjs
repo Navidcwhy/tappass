@@ -1,7 +1,7 @@
 // Skärmbilder av webbkortet i olika lägen (390×844, som en vanlig telefon)
 import { chromium } from "playwright-core";
 const base = "http://127.0.0.1:5199/";
-const out = new URL("./shots", import.meta.url).pathname;
+const out = "/home/claude/webcard-harness/shots";
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
 const errors = [];
@@ -20,7 +20,7 @@ async function shot(name, hash, act) {
 import { mkdirSync } from "node:fs"; mkdirSync(out, { recursive: true });
 const logs = {};
 logs.start = await shot("01-start", "s=start");
-logs.startTap = await shot("02-start-tapped", "s=start", async (p) => { await p.getByRole("button", { name: "Ta stämpeln" }).click(); await p.waitForTimeout(600); });
+logs.startTap = await shot("02-start-tapped", "s=start", async (p) => { await p.getByRole("button", { name: "Lägg till i Google Wallet" }).click(); await p.waitForTimeout(600); });
 logs.first = await shot("03-first", "s=first");
 logs.tier = await shot("04-tier", "s=tier");
 logs.full = await shot("05-full", "s=full");
@@ -31,7 +31,9 @@ logs.daily = await shot("09-daily", "s=daily");
 logs.pending = await shot("10-pending", "s=pending");
 logs.card = await shot("11-card-page", "s=card");
 logs.unknown = await shot("12-unknown", "s=unknown");
-logs.ios = await shot("13-ios-start", "s=start&p=ios");
+logs.ios = await shot("13-ios-start", "s=start&p=ios&w=1");
+logs.snap = await shot("17-snapchat-start", "s=start&p=ios&w=1&in=1");
+logs.snapCard = await shot("18-snapchat-card", "s=first&p=ios&w=1&in=1");
 logs.double = await shot("14-double", "s=double");
 logs.wrong = await shot("15-wrongtag", "s=full", async (p) => { await p.evaluate(() => {}); });
 logs.nocard = await shot("16-nocard", "s=nocard");

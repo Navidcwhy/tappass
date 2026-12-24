@@ -10,7 +10,7 @@ import {
   sunQuery,
 } from "../lib/store-links";
 import { AppLinks, TapFlow, WebShell, type Lang } from "../components/webcard/WebCard";
-import { platformOf, walletTestFlag, type Platform } from "../lib/webcard";
+import { inAppBrowser, platformOf, walletTestFlag, type Platform } from "../lib/webcard";
 import { webApi } from "../lib/webcard-api";
 
 // Kunden har läst en TapPass-stämpel utan appen (Android utan appen, iPhone utan appen,
@@ -43,10 +43,12 @@ function TPage() {
   const [cafeName, setCafeName] = useState<string | null>(null);
   const [sun, setSun] = useState("");
   const [walletTest, setWalletTest] = useState(false);
+  const [inApp, setInApp] = useState(false);
 
   useEffect(() => {
     setSun(sunQuery(window.location.search));
     setWalletTest(walletTestFlag());
+    setInApp(inAppBrowser(navigator.userAgent));
     setPlatform(platformOf(navigator.userAgent));
     setLang(window.localStorage.getItem("tappass.lang") === "en" ? "en" : "sv");
   }, []);
@@ -94,6 +96,7 @@ function TPage() {
           cafeName={cafeName}
           appLinks={appLinks}
           walletTest={walletTest}
+          inApp={inApp}
         />
       ) : (
         <div className="flex flex-1 items-center justify-center" role="status">
