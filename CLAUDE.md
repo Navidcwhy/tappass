@@ -361,7 +361,7 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
   - **Ingen omdirigering längre:** tappass.se/t/… skickade förut Android vidare till appen (intent) och iPhone till App Store efter 1,2 s. Nu tas stämpeln på webben, och appen nås via "Hellre en app?" under kortet: "Hämta TapPass-appen" och "Jag har redan appen — öppna" (med `?e=…&c=…`).
     - En Android-telefon där appen öppnar tappass.se-länkar (App Link) går direkt till appen som förut.
     - Öppnas länken ändå i webbläsaren (länken inte verifierad, "Öppna länkar som stöds" avstängd) hamnar stämpeln nu på webbkortet i stället för i appen.
-    - Universal Links på iPhone är inte kontrollerade på en riktig telefon.
+    - Universal Links på iPhone fungerar (testat 2026-12-26).
   - **Kräver en tagg med URL-record:** Jernets tagg fungerar. Miyabis tagg (`miyabi-01`, textrecord) öppnar ingen webbsida, så kunder utan appen får inget där förrän taggen skrivs om.
   - **Stämpling:** tappass.se/t/<kod> utan kaka visar startsidan "Ta stämpeln", så länkförhandsvisningar och sökrobotar ger aldrig stämplar. Med kaka stämplar sidan direkt när den syns. Kakan `tp_web` är `w_` + 32 hex, httpOnly, Secure, SameSite=Lax och gäller 400 dagar, förnyad vid varje användning. Webbsidan ser aldrig webb-id:t: serverfunktionerna i `src/lib/wallet.functions.ts` (TanStack Start) läser kakan och anropar funktionen.
   - **Dygnsgräns:** `wallet_settings.web_stamps_per_day` (standard 1, 0 = av, ogiltigt värde = 1), per kort `web_stamps_per_day_<slug med _>`. Den räknar stämplingar med `source = 'tap'` sedan svensk midnatt och gäller inte vid sparad belöning eller godkänd dynamisk läsning (taggen har nycklar och `e`/`c` finns). Skälet är att en statisk taggadress syns i webbläsaren och kan öppnas hemifrån.
@@ -388,10 +388,16 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
     - **Namnet:** Apples svenska märke säger "Lägg till i Apple Plånbok", som appen heter på svenska iPhones. Skriv därför Apple Plånbok i svensk text vid knappen.
     - **Startsidan** på iPhone har märket: ett tryck ger stämpeln och öppnar kortet (`WALLET_START.apple = true`).
     - **I appen** kräver Apple den inbyggda knappen `PKAddPassButton`, som behöver ett nytt butiksbygge. Tills dess öppnar appen kortets sida på tappass.se. Ta med den inbyggda knappen i nästa version.
-    - **Ej testat** på en riktig iPhone: märket på startsidan, vägen från appen och kortets nya design. Serverns svar är inte kontrollerat utifrån, bara inställningen i databasen.
+    - **Ej testat** på en riktig iPhone: märket på startsidan för en ny kund och vägen från appen.
   - **Villkoren** (sv och en, 22 december 2026) beskriver Apple Wallet: Wallets id och aviseringsadress sparas tills kortet tas bort, och aviseringarna går via Apple.
   - **Test:** 26 (SQL v21), 33 (kortet och signaturen, openssl), 38 (webbtjänsten och push, låtsas-APNs), 53 (webb-API:t, oförändrat) och 30 (sidorna).
   - **Riktig iPhone 2026-12-24:** kortet sparades i Apple Wallet via Safari på Navids frus iPhone, och telefonen registrerade sig hos webbtjänsten (201). Samma kväll uppdaterades kortet av sig självt till 2 av 3 efter nästa stämpel (push via APNs).
+  - **Riktiga telefoner 2026-12-26 ca 21.25–21.30** (Navids testtagg med testbutikens adress; Navid: "båda fungerar"). Serverloggen visar:
+    - **iPhone med appen (bygge 8):** länken öppnade appen, som startade och stämplade i samma ögonblick (Universal Links fungerar). Inlösen med stämpeln fungerade också.
+    - **iPhone i Safari:** stämpeln togs på webben, och Wallet hämtade det nya kortet inom två sekunder. Kortet hämtades också via knappen på sidan.
+    - **Android:** stämpel och inlösen både i appen och på webben, och Google-kortet uppdaterades.
+    - iPhone-appen frågade inte `wallet_app_status`, så den körde JS från före OTA:n med Wallet-tillvalet. Den nya versionen syns normalt vid nästa start.
+    - Testbutiken stängdes av direkt efteråt (migrationen `testbutik_av_2026_12_26`). Testtaggen är inte låst. Slå på butiken med samma SQL som `testbutik_pa_2026_12_24`.
   - **Snapchat m.fl.:** första försöket öppnades i Snapchats webbläsare, som visade .pkpass-filen som råtext. Filen var felfri (rätt innehållstyp, kontrollsummor och signatur). Apparnas inbyggda webbläsare kan inte öppna Wallet-kort. En tapp på stämpeln öppnar telefonens vanliga webbläsare, så det gäller bara delade länkar.
   - **Fingeravtryck efter v21:** wallet_apple_drop_token `33309fad…`, wallet_apple_pass `0ed3595f…`, wallet_apple_register `09db3683…`, wallet_apple_tokens `a7f45121…`, wallet_apple_unregister `9aed16fe…`, wallet_apple_updated `8ef8bbca…`. v20:s funktioner var orörda.
 - **Nästa:**
@@ -409,7 +415,7 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
        - I Snapchat, Instagram m.fl. visas "Öppna sidan i Safari/Chrome" med "Kopiera länken". Kortets länk (/w/…) tar med stämplarna.
     2. Flytta från Wallet till appen. **Klart på servern och tappass.se 2026-12-24** (Navids "Publicera" 19.12), se "Wallet och appen" nedan. Appdelen är ute med OTA:n `3a6d9bac…` (syns normalt vid andra starten).
     3. Wallet som valfritt tillval i appen, där det går att svara nej. **Byggt 2026-12-24 (v23)**, se "Wallet som tillval" nedan.
-    4. Ny design på korten. **Klart 2026-12-24** (funktionens version 6), sedd på Navids Samsung (Google). Apple-kortets nya design är inte sedd på en riktig iPhone.
+    4. Ny design på korten. **Klart 2026-12-24** (funktionens version 6), sedd på Navids Samsung (Google). Apple-kortets nya design hämtades till en riktig iPhone 2026-12-26.
 - **Wallet och appen (v22, 2026-12-24):**
   - **Databasen** (`supabase_migration_v22_wallet_app.sql`, körd ca 19.13 via `apply_migration`):
     - `wallet_web_ids` (webb-id → kund) och `wallet_moves` (bara kodens SHA-256, 30 min, högst 5 per kund) har RLS utan klientåtkomst.
@@ -490,7 +496,7 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
     - **Rekommendation 2026-12-02:** appen använder föråldrade API:er eller parametrar för kant-till-kant-visning (edge-to-edge). Ta det i samma bygge.
   - **EAS kan inte skicka till Play:** tjänstekontonyckel saknas. Expo-kopplingens `build_submit` ger "conflict between exclusive peers [googleServiceAccountKeyId, googleServiceAccountKeyJson]".
   - **Kvar för full iOS-funktion:**
-    - Apples CDN har hämtat AASA-filen (kontrollerat 2026-12-02 på `https://app-site-association.cdn-apple.com/a/v1/tappass.se`: appID `Y3BW6QGTQG.se.tappass.app`, paths `/t/*`). Kvar: kontrollera på en iPhone att en länk till tappass.se/t/… öppnar appen.
+    - Apples CDN har hämtat AASA-filen (kontrollerat 2026-12-02 på `https://app-site-association.cdn-apple.com/a/v1/tappass.se`: appID `Y3BW6QGTQG.se.tappass.app`, paths `/t/*`). Bekräftat på en riktig iPhone 2026-12-26: en tapp på taggen öppnar appen.
     - Miyabis tagg är fortfarande en textrecord och behöver bli en URL-record för bakgrundsläsning. Jernets tagg har redan en URL-record.
 - Typsnitt (Roboto Flex, 6 statiska instanser) är inbäddade i `assets/fonts` och laddas via `expo-font` vid start. Splash och adaptiv ikon-bakgrund i `app.json` är fortfarande `#F7F4EE` (native — ändras först vid nästa bygge).
 - `device_id`-identiteten överlever inte ominstallation — utom för kunder med konto (v14), som loggar in igen. (`getDeviceId` är single-flight sedan 2026-11-11 — samtidiga anrop vid första start får samma id.)
@@ -529,10 +535,10 @@ iOS Core NFC skiljer sig fundamentalt från Android. Läsningen sker i `src/lib/
 3. ✅ **`isEnabled()` hårdkodad `true` på iOS** (nfc-manager 3.17.2) — `useNfcStatus` pollar inte på iOS, och "Slå på NFC"-UI:t visas bara på Android.
 4. **Entitlement:** `com.apple.developer.nfc.readersession.formats` läggs till av config-pluginet vid prebuild. Med EAS-hanterade credentials synkas capability "NFC Tag Reading" automatiskt till app-ID:t vid `eas build`/`eas credentials`. `includeNdefEntitlement: false` är satt i `app.json` — Apple avvisar `NDEF`-värdet för appar byggda med iOS 26 SDK (fel 90778 vid processning).
 5. ✅ **Info.plist:** `NFCReaderUsageDescription` + `ITSAppUsesNonExemptEncryption: false` finns i `app.json` (`ios.infoPlist`).
-6. ⏳ **Universal Links:** `associatedDomains` (`applinks:tappass.se`) finns i appen.
+6. ✅ **Universal Links:** `associatedDomains` (`applinks:tappass.se`) finns i appen.
    - Lovable-projektet har `public/.well-known/apple-app-site-association` i det äldre formatet: `appID` `Y3BW6QGTQG.se.tappass.app` och `paths` `["/t/*"]`.
    - `public/_headers` sätter `Content-Type: application/json` på filen.
-   - Apples CDN har hämtat filen med rätt appID och sökväg (kontrollerat 2026-12-02, se Kända begränsningar). Kvar att testa på en iPhone: en länk till tappass.se/t/… ska öppna appen.
+   - Apples CDN har hämtat filen med rätt appID och sökväg (kontrollerat 2026-12-02, se Kända begränsningar). Bekräftat på en riktig iPhone 2026-12-26: en tapp på taggen öppnar appen.
 7. ✅ **`AppLinkOnboarding.js` plattformsgrenad** — välkomstskärm följd av plattformssteg: iOS får Universal Links/skanna-innehåll i stället för Androids "öppna som standard". Visas bara vid första start (AsyncStorage-flagga via `prefs.js`) och kan öppnas igen via hjälpknappen i sidhuvudet.
 
 ### Byggkommandon
@@ -564,7 +570,7 @@ Första iOS-bygget frågar efter Apple-inloggning (eller App Store Connect API-n
 - [ ] Verifiera att app-ID:t `se.tappass.app` fått capabilities: NFC Tag Reading + Associated Domains (automatiskt om EAS hanterar credentials)
 - [ ] App-post i App Store Connect kopplad till `se.tappass.app` (metadata finns redan)
 - [ ] Efter `eas submit`: välj builden under versionen i App Store Connect, besvara exportkryptering (eller sätt `ITSAppUsesNonExemptEncryption: false` i `app.json` i förväg)
-- [ ] Se till att tappass.se serverar AASA-filen på `/.well-known/apple-app-site-association`. Filen finns i Lovable-projektet. Det som återstår är att kontrollera på en iPhone att länkarna öppnar appen.
+- [x] tappass.se serverar AASA-filen på `/.well-known/apple-app-site-association`, och länkarna öppnar appen på iPhone (testat 2026-12-26).
 - [ ] Skriv om fysiska NFC-taggar till URL-records (`https://tappass.se/t/<token>`) — krävs för att iOS bakgrundsläsning ska fungera alls
 - [x] Dynamiska taggar (v17): "Jag har redan appen" på tappass.se/t/… skickar med frågesträngen (`tappass://t/<token>?e=…&c=…`), och det gör Android-omdirigeringen också. Publicerat 2026-11-22 (`sunQuery` i Lovables `src/lib/store-links.ts`).
 - [x] App-ikon incheckad på `assets/icon.png` (1024×1024 PNG, ingen alfakanal)
