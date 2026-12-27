@@ -309,12 +309,13 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - **Källorna i butiksfilmen**, som också står i bild. Ingen av dem gäller svenska caféer, så skriv aldrig att de gör det.
     - Mer än 8 av 10 nya gäster kommer aldrig tillbaka: Bloom Intelligence, 2026, nästan en miljon nya restauranggäster. Företaget säljer marknadsföring för återkommande gäster.
     - Nästan 30 % högre kundvärde på fem år med ett enkelt belöningsprogram: Marketing Science 40(3), 2021, över 5 500 kunder hos en frisörkedja.
-- **Höjdpunkterna på Instagram (@tappassse) sedan 2026-12-27** (Navids önskemål): sju stycken som stavar T A P P A S S, med 7 omslag och 23 storybilder. Alla ligger på en arbetsyta i Claude (`JaCNqhfau3fxHwzTPwMUyv`), där texterna går att ändra och bilderna att exportera.
-  - Namn i ordning: TapPass, För butiker, För gäster, Så funkar det, Kom igång, Miyabi, Jernet.
-  - Instagram visar den senast ändrade höjdpunkten först. Skapa dem därför bakifrån (Jernet först, TapPass sist). Läggs något till i en av dem hamnar den först, och ordet stavas fel tills de andra har ändrats i samma ordning.
+- **Höjdpunkterna på Instagram (@tappassse) sedan 2026-12-27** (Navids önskemål): sju stycken som stavar T A P P A S S, med 7 omslag och 25 storybilder. Alla ligger på en arbetsyta i Claude (`JaCNqhfau3fxHwzTPwMUyv`), där texterna går att ändra och bilderna att exportera.
+  - Namn i ordning: TapPass, För butiker, För gäster, Så funkar det, Kom igång, Svar, Miyabi. Jernets höjdpunkt togs bort på Navids önskemål samma kväll och ersattes av Svar (vanliga frågor).
+  - Instagram visar den senast ändrade höjdpunkten först. Skapa dem därför bakifrån (Miyabi först, TapPass sist). Läggs något till i en av dem hamnar den först, och ordet stavas fel tills de andra har ändrats i samma ordning.
   - Ta bort storyn "2 månader gratis" (5.1) efter 31 januari 2027.
-  - Gör om 6.1–6.3 och 7.1–7.3 när Miyabi eller Jernet ändrar belöning, lugna timmar eller adress. Uppgifterna är hämtade ur `cafes` 2026-12-27.
-  - 6.3 säger att gästen hämtar appen, eftersom Miyabis tagg är en textrecord. Ändra den när taggen är omskriven.
+  - Svaren i 6.1–6.5 följer Vanliga frågor på tappass.se. Ändra dem när hemsidan ändras.
+  - Gör om 7.1–7.3 när Miyabi ändrar sin belöning (hämtad ur `cafes` 2026-12-27). 4.4 visar Jernets kort i Google Wallet och Apple Wallet.
+  - 7.3 säger att gästen hämtar appen, eftersom Miyabis tagg är en textrecord. Ändra den när taggen är omskriven.
   - Källa i 3.1: YouGov, 9 mars 2020, 81 % av vuxna i Norden är med i ett lojalitetsprogram.
 
 ## Butiksbilder (App Store och Google Play)
