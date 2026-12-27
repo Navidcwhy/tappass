@@ -8,6 +8,28 @@ type Dict = {
   meta: { title: string; description: string; merchantTitle: string; merchantDescription: string; homeDescription: string };
   common: { langLabel: string; en: string; sv: string; home: string };
   nav: { home: string; login: string; orderKit: string; links: { href: string; label: string }[] };
+  offer: {
+    label: string;
+    sr: string;
+    items: string[];
+    /** Vilken av raderna i items som ska synas mest. */
+    loud: number;
+    ends: string;
+    timer: string;
+    days: string;
+    day: string;
+    hours: string;
+    minutes: string;
+    cta: string;
+    pause: string;
+    play: string;
+    heroTag: string;
+    pilotSub: string;
+    footnote: string;
+    ctaEyebrow: string;
+    ctaTitle: readonly [string, string];
+    ctaBody: string;
+  };
   hero: {
     eyebrow: string;
     title: readonly [string, string, string];
@@ -271,6 +293,29 @@ export const EN: Dict = {
       { href: "#pricing", label: "Pricing" },
       { href: "#faq", label: "FAQ" },
     ],
+  },
+  offer: {
+    label: "Offer",
+    sr: "Restaurants, cafés and other shops that join TapPass by 31 January 2027 get their first two months free.",
+    items: ["Get 2 months free", "Do you run a restaurant, café or shop?", "Join by 31 January", "No commitment"],
+    loud: 0,
+    ends: "Ends in",
+    timer: "Time left of the offer",
+    days: "days",
+    day: "day",
+    hours: "hours",
+    minutes: "minutes",
+    cta: "Join now",
+    pause: "Pause the scrolling text",
+    play: "Start the scrolling text",
+    heroTag: "✓ 2 months free",
+    pilotSub: "Your first 2 months, if you join by 31 January",
+    footnote:
+      "Join by 31 January 2027 and your first two months are free, instead of 30 days. Start fee SEK 200 (one-time, incl. VAT) per location – for chains, one start fee for the whole chain. It covers administration, setup of the merchant panel, the stamp and a kickoff meeting of about 15 minutes, and is billed on the first invoice after the two free months. No commitment. Store equals SEK 367/month excl. VAT.",
+    ctaEyebrow: "Offer until 31 January",
+    ctaTitle: ["Join now.", "Get 2 months free."] as const,
+    ctaBody:
+      "Order by 31 January and your first two months are free. No card details. No commitment. If you continue, a one-time start fee of SEK 200 incl. VAT per location (one for a whole chain) is billed on the first invoice after the free months.",
   },
   hero: {
     eyebrow: "Digital stamp card for cafés and shops",
@@ -918,7 +963,7 @@ export const SV: Dict = {
     merchantTitle: "TapPass för butiker — Logga in",
     merchantDescription: "Butikspanelen för anslutna TapPass-butiker.",
     homeDescription:
-      "Digitalt stämpelkort för caféer och butiker. Kunden tappar telefonen mot stämpeln och sparar kortet i Google Wallet, Apple Plånbok eller TapPass-appen. Gratis prov i 30 dagar.",
+      "Digitalt stämpelkort för caféer och butiker. Kunden tappar telefonen mot stämpeln och sparar kortet i Google Wallet, Apple Wallet eller TapPass-appen. Gratis prov i 30 dagar.",
   },
   common: {
     langLabel: "Språk",
@@ -938,11 +983,34 @@ export const SV: Dict = {
       { href: "#faq", label: "Vanliga frågor" },
     ],
   },
+  offer: {
+    label: "Erbjudande",
+    sr: "Restauranger, caféer och andra butiker som går med i TapPass senast den 31 januari 2027 får de två första månaderna gratis.",
+    items: ["Få 2 månader gratis", "Är du restaurang, café eller annan butik?", "Gå med senast 31 januari", "Ingen bindningstid"],
+    loud: 0,
+    ends: "Slutar om",
+    timer: "Tid kvar av erbjudandet",
+    days: "dagar",
+    day: "dag",
+    hours: "timmar",
+    minutes: "minuter",
+    cta: "Gå med nu",
+    pause: "Pausa den rullande texten",
+    play: "Starta den rullande texten",
+    heroTag: "✓ 2 månader gratis",
+    pilotSub: "De 2 första månaderna, om du går med senast 31 januari",
+    footnote:
+      "Går du med senast 31 januari 2027 är de två första månaderna gratis, i stället för 30 dagar. Startavgift 200 kr (engångsavgift, inkl. moms) per ställe – för kedjor en startavgift för hela kedjan. Den täcker administration, uppsättning av butikspanelen, stämpel och ett uppstartsmöte på cirka 15 minuter, och faktureras på första fakturan efter de två gratis månaderna. Ingen bindningstid. Butik motsvarar 367 kr/mån exkl. moms.",
+    ctaEyebrow: "Erbjudande till och med 31 januari",
+    ctaTitle: ["Gå med nu.", "Få 2 månader gratis."] as const,
+    ctaBody:
+      "Beställ senast 31 januari, så är de två första månaderna gratis. Inga kortuppgifter. Ingen bindningstid. Fortsätter du faktureras en startavgift på 200 kr inkl. moms per ställe (en för hela kedjan) på första fakturan efter de gratis månaderna.",
+  },
   hero: {
     eyebrow: "Digitalt stämpelkort för caféer och butiker",
     title: ["Tap", " Stämpla", " Klart"] as const,
     subtitle:
-      "Kunden tappar telefonen mot stämpeln vid kassan och får sitt stämpelkort i Google Wallet, Apple Plånbok eller TapPass-appen. Du följer allt i webbpanelen — ingen koppling till kassasystemet.",
+      "Kunden tappar telefonen mot stämpeln vid kassan och får sitt stämpelkort i Google Wallet, Apple Wallet eller TapPass-appen. Du följer allt i webbpanelen — ingen koppling till kassasystemet.",
     cta: "Prova gratis",
     seeHow: "Se hur det funkar",
     tags: ["✓ 30 dagars gratis pilot", "✓ Ingen bindningstid", "✓ Data lagras i EU"],
@@ -953,8 +1021,8 @@ export const SV: Dict = {
   wallets: {
     eyebrow: "Kunden väljer själv",
     title: "Ingen app krävs. Men den finns.",
-    body: "Kunden tappar telefonen mot stämpeln och sparar stämpelkortet i Google Wallet eller Apple Plånbok. Kortet uppdateras av sig självt vid varje stämpel. Den som vill ha mer hämtar TapPass-appen och tar med sig stämplarna dit.",
-    listLabel: "Stämpelkortet i Google Wallet, Apple Plånbok och TapPass-appen",
+    body: "Kunden tappar telefonen mot stämpeln och sparar stämpelkortet i Google Wallet eller Apple Wallet. Kortet uppdateras av sig självt vid varje stämpel. Den som vill ha mer hämtar TapPass-appen och tar med sig stämplarna dit.",
+    listLabel: "Stämpelkortet i Google Wallet, Apple Wallet och TapPass-appen",
     items: [
       {
         name: "Google Wallet",
@@ -963,10 +1031,10 @@ export const SV: Dict = {
         alt: "Brasserie Jernets stämpelkort i Google Wallet med 1 av 9 stämplar",
       },
       {
-        name: "Apple Plånbok",
+        name: "Apple Wallet",
         tag: "För iPhone",
         body: "Samma kort på iPhone, med en avisering när belöningen är klar.",
-        alt: "Illustration av Brasserie Jernets stämpelkort i Apple Plånbok med 1 av 9 stämplar",
+        alt: "Illustration av Brasserie Jernets stämpelkort i Apple Wallet med 1 av 9 stämplar",
         note: "Illustration",
       },
       {
@@ -1017,7 +1085,7 @@ export const SV: Dict = {
         n: "02",
         title: "Kunden tappar telefonen mot stämpeln",
         body:
-          "Rätt stämpel läggs till på en sekund. Utan appen öppnas kortet i webbläsaren, och kunden sparar det i Google Wallet eller Apple Plånbok. Med TapPass-appen hamnar stämpeln där.",
+          "Rätt stämpel läggs till på en sekund. Utan appen öppnas kortet i webbläsaren, och kunden sparar det i Google Wallet eller Apple Wallet. Med TapPass-appen hamnar stämpeln där.",
       },
       {
         n: "03",
@@ -1162,11 +1230,11 @@ export const SV: Dict = {
     items: [
       {
         q: "Funkar det med iPhone?",
-        a: "Ja. Kunden håller den upplåsta iPhonens överkant mot stämpeln och trycker på länken som visas. Kortet sparas i Apple Plånbok, och ingen app behövs. På iPhone X och äldre krävs TapPass-appen: där trycker kunden på Skanna stämpel.",
+        a: "Ja. Kunden håller den upplåsta iPhonens överkant mot stämpeln och trycker på länken som visas. Kortet sparas i Apple Wallet, och ingen app behövs. På iPhone X och äldre krävs TapPass-appen: där trycker kunden på Skanna stämpel.",
       },
       {
         q: "Vad händer om kunden inte har appen?",
-        a: "Det behövs ingen app. Telefonen öppnar stämpelkortet i webbläsaren, och ett tryck sparar det i Google Wallet eller Apple Plånbok. Hämtar kunden appen senare går det att flytta stämplarna dit. Ingen registrering, ingen mejl.",
+        a: "Det behövs ingen app. Telefonen öppnar stämpelkortet i webbläsaren, och ett tryck sparar det i Google Wallet eller Apple Wallet. Hämtar kunden appen senare går det att flytta stämplarna dit. Ingen registrering, ingen mejl.",
       },
       {
         q: "Hur skyddar ni mot fusk?",
@@ -1206,7 +1274,7 @@ export const SV: Dict = {
     eyebrow: "För dig",
     title: "Är du kund — inte butik?",
     body:
-      "Tappa telefonen mot stämpeln vid kassan i en ansluten butik, så får du ett stämpelkort. Spara det i Google Wallet eller Apple Plånbok, eller samla i den kostnadsfria TapPass-appen. Inget konto behövs – dina stämplar är kopplade till din telefon.",
+      "Tappa telefonen mot stämpeln vid kassan i en ansluten butik, så får du ett stämpelkort. Spara det i Google Wallet eller Apple Wallet, eller samla i den kostnadsfria TapPass-appen. Inget konto behövs – dina stämplar är kopplade till din telefon.",
     android: "Ladda ner för Android",
     ios: "Ladda ner för iPhone",
     alts: {
@@ -1221,7 +1289,7 @@ export const SV: Dict = {
         {
           n: "01",
           title: "Tappa telefonen mot stämpeln",
-          body: "Håll telefonen mot TapPass-stämpeln vid kassan. Utan appen öppnas ditt stämpelkort i webbläsaren, och du kan spara det i Google Wallet eller Apple Plånbok. I appen på iPhone kan du också trycka på Skanna stämpel.",
+          body: "Håll telefonen mot TapPass-stämpeln vid kassan. Utan appen öppnas ditt stämpelkort i webbläsaren, och du kan spara det i Google Wallet eller Apple Wallet. I appen på iPhone kan du också trycka på Skanna stämpel.",
         },
         {
           n: "02",

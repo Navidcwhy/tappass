@@ -1,0 +1,289 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * TapPass design system.
+ * Hex values are exact brand tokens — do not convert to oklch.
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-lime: var(--lime);
+  --color-lime-dark: var(--lime-dark);
+  --color-lime-glow: var(--lime-glow);
+  --color-canvas: var(--canvas);
+  --color-canvas-warm: var(--canvas-warm);
+  --color-paper: var(--paper);
+  --color-espresso: var(--espresso);
+  --color-espresso-mid: var(--espresso-mid);
+  --color-espresso-soft: var(--espresso-soft);
+  --color-clay: #B5502B;
+  --color-oliv: #67703D;
+  --color-petrol: #1C6470;
+  --color-vinrod: #7E3547;
+  --color-senap: #A8762A;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --radius: 0.75rem;
+  --lime: #CBEB57;
+  --lime-dark: #9FCB1E;
+  --lime-glow: #B6E03A;
+  --canvas: #F0E9D9;
+  --canvas-warm: #F4EDDB;
+  --paper: #FFFFFF;
+  --espresso: #221A11;
+  --espresso-mid: #2A2014;
+  --espresso-soft: #6B5D4D;
+
+  --background: #F0E9D9;
+  --foreground: #221A11;
+  --card: #FFFFFF;
+  --card-foreground: #221A11;
+  --popover: #FFFFFF;
+  --popover-foreground: #221A11;
+  --primary: #CBEB57;
+  --primary-foreground: #222D08;
+  --secondary: #F4EDDB;
+  --secondary-foreground: #221A11;
+  --muted: #F4EDDB;
+  --muted-foreground: #6B5D4D;
+  --accent: #CBEB57;
+  --accent-foreground: #222D08;
+  --destructive: #C0392B;
+  --destructive-foreground: #FFFFFF;
+  --border: rgba(34, 26, 17, 0.12);
+  --input: rgba(34, 26, 17, 0.15);
+  --ring: #9FCB1E;
+  --chart-1: #CBEB57;
+  --chart-2: #B5502B;
+  --chart-3: #67703D;
+  --chart-4: #1C6470;
+  --chart-5: #A8762A;
+  --sidebar: #221A11;
+  --sidebar-foreground: #F0E9D9;
+  --sidebar-primary: #CBEB57;
+  --sidebar-primary-foreground: #222D08;
+  --sidebar-accent: #2A2014;
+  --sidebar-accent-foreground: #F0E9D9;
+  --sidebar-border: rgba(255,255,255,0.08);
+  --sidebar-ring: #9FCB1E;
+}
+
+.dark {
+  /* TapPass ships ljust läge only. */
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  html { scroll-behavior: smooth; }
+  h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.02em; }
+}
+
+@layer utilities {
+  .label-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .fade-edges {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+            mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  }
+  .marquee {
+    animation: tp-marquee 45s linear infinite;
+  }
+  @keyframes tp-marquee {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+  @keyframes tp-ping-ring {
+    0%   { transform: scale(0.4); opacity: 0.8; }
+    100% { transform: scale(2.2); opacity: 0; }
+  }
+  @keyframes tp-dot-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.55; transform: scale(0.92); }
+  }
+  @keyframes tp-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(203,235,87,0.45), 0 10px 30px -10px rgba(159,203,30,0.5); }
+    50%      { box-shadow: 0 0 0 14px rgba(203,235,87,0), 0 18px 40px -8px rgba(159,203,30,0.7); }
+  }
+  .glow-pulse { animation: tp-glow 3s ease-in-out infinite; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.merchant-print-heading {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  html:has(.merchant-monthly-report),
+  body:has(.merchant-monthly-report) {
+    background: #FFFFFF !important;
+  }
+
+  body:has(.merchant-monthly-report) * {
+    visibility: hidden !important;
+  }
+
+  body:has(.merchant-monthly-report) header,
+  body:has(.merchant-monthly-report) nav,
+  body:has(.merchant-monthly-report) footer,
+  body:has(.merchant-monthly-report) main > :not(.merchant-monthly-report) {
+    display: none !important;
+  }
+
+  body:has(.merchant-monthly-report) main {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has(.merchant-monthly-report) .merchant-monthly-report,
+  body:has(.merchant-monthly-report) .merchant-monthly-report * {
+    visibility: visible !important;
+  }
+
+  .merchant-monthly-report {
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #221A11 !important;
+    background: #FFFFFF !important;
+  }
+
+  .merchant-monthly-report .merchant-print-heading {
+    display: block !important;
+    margin-bottom: 24px;
+  }
+
+  .merchant-monthly-report .merchant-report-controls {
+    display: none !important;
+  }
+
+  .merchant-monthly-report section,
+  .merchant-monthly-report div {
+    box-shadow: none !important;
+  }
+}
+
+/* Erbjudandet längst upp på startsidan (OfferBar). Nav ligger under bandet och följer med upp när man rullar. */
+.offer-on {
+  --offer-h: 108px;
+}
+@media (min-width: 768px) {
+  .offer-on {
+    --offer-h: 72px;
+  }
+}
+.offer-roll {
+  animation: tp-marquee 32s linear infinite;
+}
+.offer-track:hover .offer-roll,
+.offer-track[data-paused] .offer-roll,
+.offer-track[data-paused] .offer-spin {
+  animation-play-state: paused;
+}
+.offer-spin {
+  animation: offer-spin 6s linear infinite;
+}
+.offer-colon {
+  animation: offer-blink 1s steps(1) infinite;
+}
+.offer-flip {
+  animation: offer-flip 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.offer-cta {
+  animation: offer-nudge 4s ease-in-out infinite;
+}
+@keyframes offer-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes offer-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+@keyframes offer-flip {
+  from { transform: translateY(-60%); opacity: 0; }
+}
+@keyframes offer-nudge {
+  0%, 84%, 100% { transform: none; }
+  88% { transform: rotate(-3deg) scale(1.05); }
+  92% { transform: rotate(3deg) scale(1.05); }
+  96% { transform: rotate(-1.5deg) scale(1.02); }
+}
+
+@keyframes tp-tap-ring {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
