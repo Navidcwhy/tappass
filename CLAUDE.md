@@ -294,12 +294,13 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - **Köpvillkoren § 4, stämpelns ägande** (`drft_01m8w6z7znfayskfjcc9vgjftg`, commit `a5494a8`, sv och en): Navid beslutade 2026-12-02 att Folde.AI AB äger stämpeln. Startavgiften är inte ett köp av den. Förlorad eller trasig stämpel (utom normalt slitage och fabrikationsfel) kostar 249 kr. När avtalet upphör stänger Folde.AI AB av stämpeln, butiken ska återlämna den inom 30 dagar, Folde.AI AB får hämta den, och 249 kr debiteras om den inte återlämnas. § 5 behåller sitt nummer. Öppet: vem som betalar returfrakten, och Miyabi och Jernet ska informeras om ändringen.
 - **Wallet-webbflödet** (utkastet `drft_01m9yv7m44evprh26v8bbvxdg2`) publicerades 2026-12-19 ca 13.31 på Navids "publicera". Projektets main blev `befa84a`, och `deploy_project` hade id `a72f17d5…`. Innehåll och kontroller står i avsnittet Wallet.
 
-- **Erbjudandet "2 månader gratis" (2026-12-27, utkast, väntar på Navids "publicera"):** `drft_01mavzv4ezesgvaggcp23hpabz`, commit `0c575b2`, tolv filer. Butiker som beställer senast 31 januari 2027 får de två första månaderna gratis i stället för 30 dagar. Startavgiften på 200 kr tas på första fakturan efteråt.
+- **Erbjudandet "2 månader gratis"** publicerades 2026-12-27 ca 16.17 på Navids "Du kan publicera de nya ändringarna": utkastet `drft_01mavzv4ezesgvaggcp23hpabz`, projektets main `0c575b2`, `deploy_project` `8d501965…`, tolv filer. Kontrollerat på tappass.se/sv och /kopvillkor (27 december 2026). Butiker som beställer senast 31 januari 2027 får de två första månaderna gratis i stället för 30 dagar. Startavgiften på 200 kr tas på första fakturan efteråt.
   - `OfferBar.tsx` är bandet ovanför menyn på startsidan: rullande text och nedräkning. Sluttiden finns i `src/lib/campaign.ts`. Efter 23.59 svensk tid försvinner bandet, och texterna om provperioden på 30 dagar kommer tillbaka av sig själva.
   - Köpvillkoren § 4 (sv och en) har ett stycke om erbjudandet.
   - Kopior av filerna ligger på grenen `verktyg/wallet-webb` under `dev/hemsida`.
 - **Namnet Apple Wallet (Navids beslut 2026-12-27):** skriv Apple Wallet i all svensk text, inte Apple Plånbok. Undantaget är Apples eget svenska märke, som inte får ändras, och dess alt-text. Appen säger fortfarande Apple Plånbok (`src/lib/walletadd.js` m.fl.); byt det med nästa OTA.
-- **Instagramfilmen** ligger som animation i Claude (`W3qtyk8aMdx9ueUQHwnT38`). Versionen med erbjudandet är 38,25 s. Artefakten har bara musik och effekter; rösten läggs på i MP4-filen.
+- **Instagramfilmen** ligger som animation i Claude (`W3qtyk8aMdx9ueUQHwnT38`). Den aktuella versionen är 40,5 s. Artefakten har bara musik och effekter; rösten läggs på i MP4-filen.
+  - Öppningen handlar om kundens nytta ("Få ut mer av pengarna?"), inte om papperskort som glöms hemma. Navid valde bort det 2026-12-27, eftersom konkurrenter säger samma sak (stamkorten.se: "Stämpelkortet som ingen glömmer hemma").
 
 ## Butiksbilder (App Store och Google Play)
 
