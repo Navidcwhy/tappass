@@ -303,7 +303,9 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - Öppningen handlar om kundens nytta ("Få ut mer av pengarna?"), inte om papperskort som glöms hemma. Navid valde bort det 2026-12-27, eftersom konkurrenter säger samma sak (stamkorten.se: "Stämpelkortet som ingen glömmer hemma").
 - **Två separata Instagramfilmer sedan 2026-12-27** (Navids önskemål). Animationerna i Claude har musik och effekter; rösten finns bara i MP4-filerna.
   - **Butiksfilmen** (45 s, `KEZgYJMpe67hNB9QjsrzQW`): ett scenario med den påhittade gästen Anna, sedan siffror, sedan TapPass och erbjudandet om 2 månader gratis till och med 31 januari 2027. Uppmaningen är att kommentera "TapPass" för ett DM. Gör om slutet när erbjudandet har gått ut.
-  - **Kundfilmen** (31,5 s, `QFw47Jy1qWmVZi3XfExk5D`): samma lunch och samma pris, men bara det ena stället ger något tillbaka. Visar Jernets belöningar (10 % på maten vid 3, gratis efterrätt vid 5), appen, Google Wallet och Apple Wallet. Ändra den om Jernet ändrar sina belöningar.
+  - **Kundfilmen** (31,5 s, `QFw47Jy1qWmVZi3XfExk5D`): samma lunch och samma pris, men bara det ena stället ger något tillbaka. Exemplet är Miyabi sedan 2026-12-27 ca 17.55 (Navids önskemål, tidigare Jernet): sex stämplar ger "Gratis 5-bitars sushi", hämtat ur `cafes`. Ändra filmen om Miyabi ändrar sin belöning.
+    - Appbilderna är den riktiga appen med Miyabis kort. Google- och Apple-korten är illustrationer med serverns egen stämpelrad och texter.
+    - **Lägg inte ut filmen förrän Miyabis tagg är omskriven.** Filmen säger att det går utan app, men `miyabi-01` är en textrecord som inte öppnar någon webbsida (kontrollerat i `tags` 2026-12-27).
   - **Källorna i butiksfilmen**, som också står i bild. Ingen av dem gäller svenska caféer, så skriv aldrig att de gör det.
     - Mer än 8 av 10 nya gäster kommer aldrig tillbaka: Bloom Intelligence, 2026, nästan en miljon nya restauranggäster. Företaget säljer marknadsföring för återkommande gäster.
     - Nästan 30 % högre kundvärde på fem år med ett enkelt belöningsprogram: Marketing Science 40(3), 2021, över 5 500 kunder hos en frisörkedja.
