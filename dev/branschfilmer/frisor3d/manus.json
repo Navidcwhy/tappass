@@ -1,0 +1,11 @@
+{"fart": 1.06,
+ "scener": [["start", "Nästan ingen använde den här rabatten. Ändå blev kunderna värda nästan trettio procent mer."],
+ ["kedja", "Det hände på riktigt, hos en frisörkedja. Forskare följde över femtusen femhundra kunder."],
+ ["gissa", "Klippte de sig oftare? Knappt. Betalade de mer per gång? Nej."],
+ ["svar", "De gjorde något helt annat. De stannade kvar."],
+ ["fjarde", "Av alla som annars hade försvunnit fortsatte nästan var fjärde att komma. Men varför, om nästan ingen använde rabatten?"],
+ ["kansla", "Forskarna tror att det handlar om en känsla. Känslan av att vara medlem."],
+ ["dorr", "Så när nästa kund går ut genom din dörr: vad har den med sig? Till exempel ett stämpelkort i mobilen, som fylls på vid varje klippning."],
+ ["slut", "Vill du veta mer? Vi på TapPass hjälper dig gärna. Kommentera klipp, så skickar vi ett DM."]],
+ "gap": [["start", 1, 0.62], ["gissa", 1, 0.28], ["gissa", 2, 0.5], ["gissa", 3, 0.28], ["dorr", 1, 0.5]],
+ "efter": {"start": 0.45, "kedja": 0.35, "gissa": 0.45, "svar": 0.6, "fjarde": 0.3, "kansla": 0.5, "dorr": 0.3, "slut": 2.0}}
