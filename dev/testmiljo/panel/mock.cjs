@@ -100,6 +100,10 @@ async function mock(page, opts = {}) {
     birthday: opts.birthday ?? { text: null, value_kr: null, redeemed_30d: 0, redeemed_total: 0, upcoming_30d: 3 },
     failBirthday: !!opts.failBirthday,
     rejectBirthday: opts.rejectBirthday ?? null,
+    // v24: minsta ordervärde
+    minOrder: opts.minOrder ?? null,
+    failMinOrder: !!opts.failMinOrder,
+    rejectMinOrder: opts.rejectMinOrder ?? null,
     // v16: bjud in en vän
     invite: opts.invite ?? { friends_30d: 4, friends_total: 11, stamps_30d: 16 },
     failInvite: !!opts.failInvite,
@@ -218,6 +222,18 @@ async function mock(page, opts = {}) {
       case "merchant_invite_stats":
         if (state.failInvite) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "PGRST202", message: "Could not find the function public.merchant_invite_stats(p_token)" }) });
         return json({ ok: true, ...state.invite });
+      case "merchant_get_min_order":
+        if (state.failMinOrder) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "PGRST202", message: "Could not find the function public.merchant_get_min_order(p_token)" }) });
+        return json({ ok: true, min_order_kr: state.minOrder, ...(opts.minOrderChain ? { managed_by_chain: true, chain_name: opts.minOrderChain } : {}) });
+      case "merchant_set_min_order": {
+        if (state.rejectMinOrder === "nät") return route.abort();
+        if (state.rejectMinOrder) return json({ ok: false, error: state.rejectMinOrder, max: 10000 }, 250);
+        const v = body.p_kr;
+        if (!("p_kr" in body) || (v !== null && !Number.isInteger(v))) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "PGRST202", message: "fel argument" }) });
+        if (v !== null && (v < 0 || v > 10000)) return json({ ok: false, error: "invalid_value", max: 10000 }, 250);
+        state.minOrder = v || null;
+        return json({ ok: true, min_order_kr: state.minOrder }, 300);
+      }
       case "merchant_get_birthday":
         if (state.failBirthday) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "PGRST202", message: "Could not find the function public.merchant_get_birthday(p_token)" }) });
         return json({ ok: true, ...state.birthday });

@@ -44,6 +44,11 @@ och Playwright svarar på alla RPC-anrop (`mock.cjs`) — ingen trafik når prod
 - `check-chain.cjs` — kedjestödet (v18, 69 kontroller): huvudkontots översikt, Visa/tillbaka/utgången visning, låsta belöningar, present och profil för ställen, vanligt ställe oförändrat.
 - `check.cjs` — funktionstest av hela panelutkastet (207 kontroller: lugna timmar, senast inlösta, belöningar och värden, stamgäster, insikter, vinn tillbaka, månadsrapport, profil, födelsedagspresent, kampanjstämplar med inbjudan; engelska och 360 px). `rec-panel.cjs` — video (768×1024 @2x).
 
+- `check-minorder.cjs` — minsta ordervärde (v24, 33 kontroller): spara, ta bort, ogiltiga värden, kedja, äldre server, nätfel, engelska och 360 px.
+
+**Kör i en kopia utanför git** (utan `.gitignore`): Tailwind hoppar över filer som git ignorerar, och då saknas alla stilar (upptäckt 2026-12-28).
+Playwright finns globalt: `export NODE_PATH=$(npm root -g)`. `check.cjs` och `check-chain.cjs` behöver den installerade Chrome (`executablePath: "/usr/bin/google-chrome"`).
+
 ```bash
 cd dev/testmiljo/panel && npm ci
 # get_diff(project_id, sha=<commit>, base_sha="4b825dc642cb6eb9a060e54bf8d69288fbee4904") → sparad fil
