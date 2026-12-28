@@ -54,6 +54,7 @@ export function webCard(row: State["card"], code: string | null) {
     reward: c.reward_text ?? null,
     rewardShort: c.reward_short ?? null,
     tiers: g.cardTiers(c),
+    minOrder: g.minOrder(c),   // v24: minsta ordervärde (null = ingen regel)
     website: c.website ?? null,
     logoVersion: Number(c.logo_version) || 0,
     stamps: Math.max(0, Number(row.stamps) || 0),

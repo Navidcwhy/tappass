@@ -40,6 +40,7 @@ import MoveSheet from "./src/components/MoveSheet";
 import WalletSheet from "./src/components/WalletSheet";
 import { walletOffer, shouldAskWallet, askedFor } from "./src/lib/walletadd";
 import { MOVE_URL, moveCodeFromUrl } from "./src/lib/walletmove";
+import { minOrderTitle } from "./src/lib/minorder";
 import { INVITE_STAMPS, unseenText } from "./src/lib/invite";
 import StampSheet from "./src/components/StampSheet";
 import Snackbar from "./src/components/Snackbar";
@@ -78,6 +79,7 @@ function normalizeCafe(c) {
     logoVersion: Number(c.logo_version) || 0,
     birthdayText: c.birthday_text || "",                              // v15: födelsedagspresent (tom = erbjuds inte)
     birthdayValue: krValue(c.birthday_value_kr),
+    minOrder: krValue(c.min_order_kr),                                // v24: minsta ordervärde för en stämpel (null = ingen regel)
     // v18: kedjor – kedjan (isChain) äger kortet, ställena har chainId = kedjans uuid
     uuid: c.id || null,
     chainId: c.chain_id || null,
@@ -1148,6 +1150,12 @@ function PlaceCard({ cafe, card, quiet, onPress }) {
             {cafe.rewardShort || cafe.reward}{needed ? " efter " + needed + " stämplar" : ""}
           </Text>
         </View>
+        {!!cafe.minOrder && (
+          <View style={{ marginTop: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Icon name="receipt" size={16} color={t.onContainer} />
+            <Text style={{ flex: 1, fontFamily: FONT.regular, fontSize: 13, lineHeight: 18, color: t.muted }}>{minOrderTitle(cafe.minOrder)}</Text>
+          </View>
+        )}
         {!!open && (
           <View style={{ marginTop: 4, flexDirection: "row", alignItems: "center", gap: 6 }}>
             <View style={{ width: 8, height: 8, marginHorizontal: 4, borderRadius: 4, backgroundColor: open.open ? "#2E7D32" : t.muted }} />

@@ -7,6 +7,7 @@ import { clockText } from "../lib/quiet";
 import { optionFor, tierReady } from "../lib/tiers";
 import { levelFor } from "../lib/levels";
 import { metaText } from "../lib/chains";
+import { minOrderText } from "../lib/minorder";
 import Shape from "./Shape";
 import LevelPill from "./LevelPill";
 import CafeAvatar from "./CafeAvatar";
@@ -108,11 +109,22 @@ export default function LoyaltyCard({ card, onOpenReward, shineOffset, stillShin
             {/* Sista rutan lyser när bara en stämpel är kvar */}
             <StampRow total={needed} filled={stamps} tone={t} size={stampSize(needed)} glowIndex={left === 1 ? stamps : -1} marks={marks} />
           </View>
+          {!!c.minOrder && <MinOrder tone={t} kr={c.minOrder} />}
           {ready && <TierReady tone={t} tier={ready} onPress={() => onOpenReward(c.id)} />}
         </View>
       )}
 
       {reward && <Shine offset={shineOffset} still={stillShine} />}
+    </View>
+  );
+}
+
+// Minsta ordervärde (v24): butikens regel för en stämpel. Visas medan kunden samlar.
+function MinOrder({ tone: t, kr }) {
+  return (
+    <View style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <Icon name="receipt" size={16} color={t.muted} />
+      <Text style={{ flex: 1, fontFamily: FONT.regular, fontSize: 13, lineHeight: 18, color: t.muted }}>{minOrderText(kr)}</Text>
     </View>
   );
 }

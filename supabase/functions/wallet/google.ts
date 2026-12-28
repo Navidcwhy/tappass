@@ -112,6 +112,7 @@ export type CardRow = {
     id: string; slug: string; name: string; ink_color: string | null; stamps_needed: number;
     reward_text: string | null; reward_short: string | null; reward_tiers: Tier[] | null;
     website: string | null; area?: string | null; logo_version?: number | null;
+    min_order_kr?: number | null;   // v24: minsta ordervärde för en stämpel (null = ingen regel)
   };
   stamps: number;
   pending: boolean;
@@ -128,6 +129,7 @@ export type PassState = {
   value: string;
   code: string | null;   // sparad kod (personalen kan skriva in den i panelen)
   ready: string | null;  // belöningen som är klar, t.ex. "full:9" eller "tier:5"
+  min: number | null;    // minsta ordervärde (v24), så att korten skrivs om när butiken ändrar regeln
   notified?: string | null;
 };
 
@@ -142,6 +144,14 @@ export function cardTiers(cafe: CardRow["cafe"]): Tier[] {
     .sort((a, b) => a.at - b.at);
 }
 
+// Minsta ordervärde (v24) är butikens regel, inte en spärr. Samma ord som i appen (minorder.js).
+export function minOrder(cafe: CardRow["cafe"]): number | null {
+  const v = cafe.min_order_kr;
+  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 10000 ? v : null;
+}
+export const formatKr = (n: number) => `${String(n).replace(/\B(?=(\d{3})+$)/g, "\u00a0")}\u00a0kr`;
+export const minOrderText = (kr: number) => `Köp för minst ${formatKr(kr)} ger en stämpel.`;
+
 export const formatCode = (c: string) => (/^\d{6}$/.test(c) ? `${c.slice(0, 3)} ${c.slice(3)}` : c);
 
 export function passState(row: CardRow, code: string | null): PassState {
@@ -152,7 +162,7 @@ export function passState(row: CardRow, code: string | null): PassState {
   const main = cafe.reward_short || cafe.reward_text || "Belöning";
   const tiers = cardTiers(cafe);
   const reached = tiers.filter((t) => t.at <= stamps).pop() ?? null;
-  const base = { v: 2 as const, n, of, code: row.pending ? code : null };
+  const base = { v: 2 as const, n, of, code: row.pending ? code : null, min: minOrder(cafe) };
   if (row.pending) {
     return { ...base, status: "saved", label: "Sparad belöning", value: row.pending_reward || main, ready: null };
   }
@@ -164,7 +174,7 @@ export function passState(row: CardRow, code: string | null): PassState {
 
 export const sameState = (a: Partial<PassState> | null | undefined, b: PassState) =>
   !!a && a.v === b.v && a.n === b.n && a.of === b.of && a.status === b.status &&
-  a.label === b.label && a.value === b.value && (a.code ?? null) === b.code;
+  a.label === b.label && a.value === b.value && (a.code ?? null) === b.code && (a.min ?? null) === b.min;
 
 export const classIdFor = (issuerId: string, cafeId: string) => `${issuerId}.card-${cafeId}`;
 export const objectIdFor = (issuerId: string, serial: string) => `${issuerId}.${serial}`;
@@ -190,6 +200,7 @@ export function cardClass(cafe: CardRow["cafe"], classId: string, base: string) 
   const t = tone(cafe.ink_color ?? "");
   const main = cafe.reward_text || cafe.reward_short || "Belöning";
   const rewards = [...cardTiers(cafe).map((x) => `${x.at} stämplar: ${x.text}`), `${cafe.stamps_needed} stämplar: ${main}`].join("\n");
+  const min = minOrder(cafe);
   const links = [{ id: "tappass", uri: "https://tappass.se", description: "TapPass" }];
   if (cafe.website && /^https?:\/\/[^\s]+\.[^\s]+$/.test(cafe.website)) links.push({ id: "site", uri: cafe.website, description: cafe.name });
   return {
@@ -208,6 +219,10 @@ export function cardClass(cafe: CardRow["cafe"], classId: string, base: string) 
     multipleDevicesAndHoldersAllowedStatus: "ONE_USER_ALL_DEVICES",
     textModulesData: [
       { id: "rewards", header: "Belöningar", body: rewards, localizedHeader: lang("Belöningar", "Rewards") },
+      ...(min ? [{
+        id: "min", header: "Minsta köp", body: minOrderText(min), localizedHeader: lang("Minsta köp", "Minimum spend"),
+        localizedBody: lang(minOrderText(min), `Spend at least ${formatKr(min)} to get a stamp.`),
+      }] : []),
       {
         id: "how",
         header: "Så samlar du",

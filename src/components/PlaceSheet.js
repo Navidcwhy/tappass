@@ -8,6 +8,7 @@ import { openState, openText, hoursLines, siteLabel, instagramUrl } from "../lib
 import { quietSummary } from "../lib/quiet";
 import { levelFor, progressText } from "../lib/levels";
 import { metaText, chainText } from "../lib/chains";
+import { minOrderTitle } from "../lib/minorder";
 import CafeAvatar from "./CafeAvatar";
 import LevelPill from "./LevelPill";
 import WalletButton from "./WalletButton";
@@ -87,6 +88,7 @@ export default function PlaceSheet({ cafe, card, wallet, onWalletOpened, onClose
             <View style={{ marginTop: 18, borderRadius: 24, backgroundColor: T.surface, borderWidth: 1, borderColor: T.hairline, overflow: "hidden" }}>
               <Row icon="gift" title={(c.rewardShort || c.reward) + (c.needed ? " efter " + c.needed + " stämplar" : "")}
                 sub={(c.tiers || []).length ? "Eller " + c.tiers.map((x) => lowerFirst(x.text) + " vid " + x.at).join(", ") : null} />
+              {!!c.minOrder && <Row icon="receipt" title={minOrderTitle(c.minOrder)} sub="Krävs för att få en stämpel" />}
               {!!c.birthdayText && <Row icon="cake" title="Födelsedagspresent" sub={c.birthdayText + " – på födelsedagen, för dig med konto"} />}
               {!!quiet && <Row icon="timer" title="Dubbla stämplar" sub={quiet} />}
               {hours.length > 0 && <Row icon="clock" title="Öppettider" sub={hours.join("\n")} />}
