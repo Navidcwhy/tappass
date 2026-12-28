@@ -1,0 +1,59 @@
+{
+ "fart": 1.09,
+ "scener": [
+  [
+   "start",
+   "Den här bagaren släpas genom stan. Med ett bröd runt halsen. Hans brott? Brödet vägde för lite."
+  ],
+  [
+   "straff",
+   "Andra gången blev det skampålen. Tredje gången slog de sönder hans ugn. Och han fick aldrig baka igen."
+  ],
+  [
+   "bok",
+   "Påhittat? Nej. Det står i Londons lagbok från fjortonhundranitton."
+  ],
+  [
+   "regel",
+   "Men samma bok har en riktigt smart regel. De som sålde brödet vidare betalade för tolv. Och fick tretton."
+  ],
+  [
+   "studie",
+   "Sexhundra år senare. Forskare följer nitton tusen kunder på två bagerier. De flesta kommer lika ofta som förut. Men en liten grupp börjar komma oftare. Vad har de gjort? Gått med i bageriets kundklubb."
+  ],
+  [
+   "mobil",
+   "Så gör som i boken. Tolv stämplar i mobilen. Den trettonde bullen bjuder du på."
+  ],
+  [
+   "slut",
+   "Vill du veta mer? Vi på TapPass hjälper dig gärna. Kommentera bulle, så skickar vi ett DM."
+  ]
+ ],
+ "gap": [
+  [
+   "start",
+   1,
+   0.2
+  ],
+  [
+   "regel",
+   1,
+   0.24
+  ],
+  [
+   "studie",
+   1,
+   0.3
+  ]
+ ],
+ "efter": {
+  "start": 0.25,
+  "straff": 0.35,
+  "bok": 0.2,
+  "regel": 0.6,
+  "studie": 0.5,
+  "mobil": 0.55,
+  "slut": 2.0
+ }
+}

@@ -9,7 +9,7 @@ def o(s,w,n=1):
             n-=1
             if not n: return x[2]
     raise KeyError((s,w))
-LANG=('success','boom','whoosh','swell','shimmer','portal','ping','bell','coins')
+LANG=('success','boom','whoosh','swell','shimmer','portal','ping','bell','coins','impact','reverse','riser','fall','wind','ding','chime','creak')
 START="""kit.score(function (S, T) {
 S.tempo(%d);
 const play = (id, f) => S.scene(T[id], n => { const V = Object.values(T), i = Object.keys(T).indexOf(id), a = Math.round(S.toBeat(V[i])), z = Math.round(S.toBeat(V[i + 1]));

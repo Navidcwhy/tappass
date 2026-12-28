@@ -11,7 +11,7 @@ Sex Instagramfilmer: frisör, naglar, café (`kaffe`), bageri (`bulle`), blommor
 
 Rösterna och själva animationsmotorn (Claudes Motion) ligger inte här, eftersom repot är publikt. Källorna till siffrorna står i CLAUDE.md på main.
 
-## Bordsfilmerna (cafe, frisor3d och rest3d)
+## Bordsfilmerna (cafe, frisor3d, rest3d och bageri3d)
 
 - `bord/karna.js` har allt som är gemensamt: bordet, kameran, solljuset, texten, telefonen och slutscenen. En ny film behöver en egen `film.js` med stationer, kamera och scener.
 - `bord/tid.py` läser `manus.json` och rösten (`rost/rost.json`, `rost/rost.pau.json`) och räknar ut `tid.json`. `bord/rita.mjs` ritar stillbilder eller film från mappen man står i.
@@ -21,3 +21,13 @@ Rösterna och själva animationsmotorn (Claudes Motion) ligger inte här, efters
 - `ljud.py` i filmens mapp har musiken, ackorden och effekterna, och `bord/ljudmotor.py` renderar dem. `bord/mixa.py <från-till>` lägger ihop allt; tiderna är där musiken ska vara tyst. `UNDER=17.5` sänker musiken om den är ljus. Skriptet visar hur långt under rösten den ligger i det som hörs i en telefon (sikta på 20 dB).
 - `bord/saker.py` har hjälpfunktionerna för Blender, och varje films `sprites.py` renderar sakerna (`pip install bpy`). Frisörens saker använder samma ljus och kamera som `cafe/sprites.py`.
 - Rösten, sakernas bilder och ljudmotorn ligger inte här, eftersom repot är publikt.
+
+### Det som är nytt i bageri3d
+
+- Figurerna är träpinnar med ansikte. `huvud()` i `sprites.py` gör ansiktet, och `lut` vänder upp det mot kameran. Utan lutning syns bara hjässan, eftersom kameran ser snett uppifrån.
+- `sprites.py` renderar bara det som nämns på raden (`python3 sprites.py bok`), och varje sak har sin egen skärpa i `LISTA`. Kör sedan `dimjs.py`, som skriver måtten till `dim.js`. Hela uppsättningen tar ungefär 25 minuter på två kärnor med `SPP=12`.
+- Saker som rör sig i flera lägen (vågen, slaggan, bokens pärm) är en bild per läge. `film.js` väljer den närmaste.
+- `flik()` ritar på en yta som vrids runt bokens rygg, till exempel stämpeln på pärmen och sidan som vänds.
+- Hästen travar på musikens åttondelar (0,3 s), så att hovslagen i trummorna stämmer med bilden.
+- Rubrikerna följer skärmen och inte bordet. Sätt därför `ut` på varje rubrik till strax före nästa kamerasvep, annars hänger de kvar i nästa scen.
+- Typsnittet i lagboken är UnifrakturCook (`@fontsource/unifrakturcook`), omgjort till TTF.
