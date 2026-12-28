@@ -6,7 +6,7 @@ import * as asn1js from "npm:asn1js@3.1.0";
 import { zipSync } from "npm:fflate@0.8.4";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.120.0";
 import { fromPem, keyPair, secretPem, settings } from "./keys.ts";
-import { cardTiers, formatCode, type CardRow, type PassState } from "./google.ts";
+import { cardTiers, formatCode, formatKr, minOrder, minOrderText, type CardRow, type PassState } from "./google.ts";
 import { markPng, stampsPng } from "./draw.ts";
 import { hexToRgb, tone } from "./tone.ts";
 
@@ -58,11 +58,15 @@ export function passJson(p: PassInput) {
   const main = cafe.reward_text || cafe.reward_short || "Belöning";
   const rewards = [...cardTiers(cafe).map((x) => `${x.at} stämplar: ${x.text}`), `${cafe.stamps_needed} stämplar: ${main}`].join("\n");
   const ready = s.status === "tier" || s.status === "full";
+  const min = minOrder(cafe);
 
   const aux: Record<string, unknown>[] = [];
   const right = { textAlignment: "PKTextAlignmentRight" };
   const left = (n: number) => `${n} ${n === 1 ? "stämpel" : "stämplar"}`;
   if (s.code) aux.push({ key: "code", label: "KOD TILL PERSONALEN", value: formatCode(s.code), ...right });
+  // Regeln visas på framsidan bara medan kunden samlar, så att den inte läses som ett villkor för belöningen.
+  // Den ersätter KVAR, som ändå framgår av "4 av 9" och raden bredvid.
+  else if (s.status === "collecting" && min) aux.push({ key: "min", label: "MINSTA KÖP", value: formatKr(min), ...right });
   else if (s.status === "collecting") {
     const next = cardTiers(cafe).find((x) => x.at > s.n)?.at ?? s.of;
     aux.push({ key: "left", label: "KVAR", value: left(next - s.n), ...right });
@@ -71,6 +75,7 @@ export function passJson(p: PassInput) {
 
   const back: Record<string, unknown>[] = [
     { key: "rewards", label: "Belöningar", value: rewards },
+    ...(min ? [{ key: "min_order", label: "Minsta köp", value: minOrderText(min) }] : []),
     { key: "how", label: "Så samlar du", value: "Håll telefonen mot TapPass-stämpeln i kassan. Kortet här uppdateras av sig självt." },
     {
       key: "redeem", label: "Så löser du in",
