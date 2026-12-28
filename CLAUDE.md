@@ -321,11 +321,11 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - **Källorna i butiksfilmen**, som också står i bild. Ingen av dem gäller svenska caféer, så skriv aldrig att de gör det.
     - Mer än 8 av 10 nya gäster kommer aldrig tillbaka: Bloom Intelligence, 2026, nästan en miljon nya restauranggäster. Företaget säljer marknadsföring för återkommande gäster.
     - Nästan 30 % högre kundvärde på fem år med ett enkelt belöningsprogram: Marketing Science 40(3), 2021, över 5 500 kunder hos en frisörkedja.
-- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är 29–34 s långa MP4-filer med röst och musik, utom cafefilmen (53 s), frisörfilmen (51 s), restaurangfilmen (49 s) och bagerifilmen (50 s). Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
+- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är 29–34 s långa MP4-filer med röst och musik, utom cafefilmen (53 s), frisörfilmen (51 s), restaurangfilmen (49 s), bagerifilmen (50 s) och blomsterfilmen (55 s). Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
   - Alla har samma upplägg: ett scenario, problemet, hur stället får gästen att komma tillbaka, en siffra med källa och till sist "Vill du veta mer?". TapPass nämns först i slutet.
   - Kommentarsordet är olika per bransch, så att det syns var ett svar kommer ifrån: KLIPP, NAGLAR, KAFFE, BULLE, BUKETT och TISDAG (restaurang, tidigare LUNCH).
   - Filmerna får bara visa sådant appen gör. Når en gäst en mindre belöning väljer hen att ta den eller samla vidare. Skriv aldrig att gästen får båda på samma kort.
-  - **Källorna** står i bild. Bara blommor bygger på svenska siffror.
+  - **Källorna** står i bild. Bara blommor har svenska siffror.
     - Frisör: Gopalakrishnan, Jiang, Nevskaya och Thomadsen, Marketing Science 40(3), 2021 (5 544 kunder hos en frisörkedja för män, följda i 30 månader).
       - Medlemmarna fick 5 dollar för varje 100 dollar. Bara 5 % av dem använde någonsin en kupong.
       - Kundvärdet blev ändå nästan 30 % högre på fem år, enligt forskarnas beräkning.
@@ -342,13 +342,22 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
       - Jang, Chong och Yoo, International Journal of Hospitality Management 94, 102865, 2021: 19 065 kunder på två bagerier i Sydkorea. 228 av dem gick med i butikens kundklubb i appen.
         - De kom i snitt 1,18 och 0,55 gånger oftare på två månader. De andra kom lika ofta som förut (−0,03 och −0,01).
         - Kunderna valde själva att gå med, och det står i bild. Artikeln säger inte vad medlemmarna fick. Använd inte dess siffror för belopp, eftersom de säger emot varandra.
-    - Blommor: Växttrender 2024, Plantagen och HUI Research, 1 019 svarande.
+    - Blommor: tre källor.
+      - Anna Jarvis, som skapade mors dag i USA: Katharine Antolini, doktorsavhandling, West Virginia University, 2010 (s. 13, 146 och 197–198).
+        - 1925 greps hon i Philadelphia när hon störde ett föreningsmöte där det såldes vita nejlikor. Domaren lade ner åtalet.
+        - Den vita nejlikan var hennes mammas favoritblomma, och 1908 skickade hon 500 till den första mors dag.
+        - 1922 stödde hon en bojkott av blomsterhandlare som höjde priset på vita nejlikor varje maj.
+        - I ett pressmeddelande kallade hon dem som tjänade pengar på dagen för bland annat banditer, pirater och termiter (även i Britannica).
+        - 1944 vårdades hon på ett sanatorium, och ett blomsterförbund gav 1 580 dollar enligt Newsweek 1944.
+        - Skriv aldrig att hon försökte avskaffa mors dag, att handlarna betalade hela vården, att hon var utfattig eller att de som sålde nejlikor 1925 var blomsterhandlare. Källorna stöder inte det.
+      - Dagens PS, 9 februari 2026: mors dag är floristernas viktigaste dag, och alla hjärtans dag är tvåa. Då säljer de för nästan en hel månad, enligt Euroflorists vd.
+      - Växttrender 2024, Plantagen och HUI Research, 1 019 svarande: 46 % tycker att snittblommor förgyller vardagen.
     - Restaurang: Cindy Yoonjoung Heo (EHL, Schweiz), "Dynamic loyalty program for restaurant revenue management", International Journal of Hospitality Management 137, 104697, 2026.
       - 184 svarande valde dag för en tänkt födelsedagsmiddag åt en nära vän, för fyra gäster: tisdag 10,9 %, onsdag 19 % och torsdag 70,1 %.
       - Sedan fick de veta att deras 55 sparade poäng var värda olika mycket: 2 dollar per 10 poäng på tisdagen, 1 dollar på onsdagen och inget på torsdagen. Då blev det tisdag 75 %, onsdag 4,3 % och torsdag 20,7 %. Priserna på menyn var desamma.
       - Bokningarna var påhittade, och nästan tre av fyra svarande var 18–24 år. Forskaren skriver själv att 75 % inte visar hur gäster faktiskt gör. Skriv därför alltid "låtsas" eller "tänkta bokningar".
       - Filmen visar appens Lugna timmar (dubbla stämplar på tider som butiken väljer).
-  - **Cafefilmen gjordes om samma dag** på Navids önskemål: berättelserna ska bygga mer på fakta, och han ville se en ny design. Den berättar om experimentet ovan och visar ett cafébord i 3D i stället för tecknade figurer. Han gillade den typen. Frisörfilmen, restaurangfilmen och bagerifilmen gjordes om på samma sätt samma dag. Naglar och blommor är kvar i den gamla stilen; fråga om de ska göras om. Koden som bordsfilmerna delar ligger i `dev/branschfilmer/bord`.
+  - **Cafefilmen gjordes om samma dag** på Navids önskemål: berättelserna ska bygga mer på fakta, och han ville se en ny design. Den berättar om experimentet ovan och visar ett cafébord i 3D i stället för tecknade figurer. Han gillade den typen. Frisörfilmen, restaurangfilmen, bagerifilmen och blomsterfilmen gjordes om på samma sätt samma dag. Bara naglar är kvar i den gamla stilen; fråga om den ska göras om. Koden som bordsfilmerna delar ligger i `dev/branschfilmer/bord`.
   - **Så ska manusen byggas** (Navids önskemål 2026-12-28, efter första versionen av cafefilmen):
     - Börja med det mest oväntade i första meningen. Ingen uppvärmning: han tappade intresset under de första 3–5 sekunderna.
     - Öppna och stäng loopar. Varje mening svarar på något och får tittaren att undra över nästa. Exempel: "Alla fick inte samma kort." "Eller hur?" "Fel." "Men varför?"
