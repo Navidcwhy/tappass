@@ -34,7 +34,7 @@ const play = (id, f) => S.scene(T[id], n => { const V = Object.values(T), i = Ob
     f(b, (tr, ins, list, v, sw = 0) => list.forEach(([s, m, d = 1, k = 1]) => put(tr, s + s % 2 * sw * 4, d / 4, m, v * k, ins)), (ins, pat, v, sw = 0) => [...pat].forEach((c, s) => c !== '.' && put('drums', s + s % 2 * sw * 4, .25, null, v * (c === 'X' ? 1 : c === 'x' ? .7 : .25), ins))); } });
 """+'const BAR=['+','.join(CH[x] for x in seq)+'];\n'
     if mode!='fx': s+="""
-const W = .16, ost = (p, h, v) => p('keys', 'rhodes', [[0, h.k, 1.2], [3, h.k, .8, .75], [6, h.k.slice(1), 1, .85], [10, h.k, .8, .7], [11, h.k.slice(1), 1.2, .8]], v, W);
+const W = .04, ost = (p, h, v) => p('keys', 'rhodes', [[0, h.k, 1.2], [3, h.k, .8, .75], [6, h.k.slice(1), 1, .85], [10, h.k, .8, .7], [11, h.k.slice(1), 1.2, .8]], v, W);
 const bas = (p, h, v) => p('bass', 'ebass', [[0, h.r, 2.4], [3, h.r + 12, .8, .7], [4, h.r + 10, 1, .6], [6, h.r, 1.4, .9], [10, h.r + 7, 1, .8], [11, h.r + 10, 1, .75], [13, h.r + 12, 1.4, .8]], v, W), puls = bas;
 const lagg = (p, h, v) => p('pad', 'pad', [[0, h.c, 15.6]], v), slag = (p, h, v) => p('lead', 'mute', [[2, h.k[3] + 12, .8], [5, h.k[2] + 12, .8, .8], [8, h.k[1] + 12, .8, .7], [9, h.k[2] + 12, .8, .8], [14, h.k[3] + 12, 1, .9]], v, W);
 play('start', (b, p, hit) => { const h = BAR[b]; ost(p, h, .5); bas(p, h, .74); hit('kick', 'X..x..X...x.....', .78, W); hit('snap', '....X.......X...', .6); hit('hat', 'x.xxx.xxx.xxx.xx', .26, W); });

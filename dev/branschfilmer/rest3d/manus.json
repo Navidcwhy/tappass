@@ -1,0 +1,10 @@
+{"fart": 1.06,
+ "scener": [["start", "Bara en av tio ville boka bord på tisdagen. En enda ändring senare ville tre av fyra det."],
+ ["fest", "Hundraåttiofyra personer fick låtsas boka bord till en väns födelsedag. Sju av tio valde torsdagen. Sedan fick de veta en sak till."],
+ ["gissa", "Var maten billigare på tisdagen? Nej. Var den godare? Nej."],
+ ["poang", "Men de hade sparat poäng. På torsdagen var poängen värda ingenting. På tisdagen, omkring tio dollar. Så lite krävdes för att flytta en hel födelsedag."],
+ ["du", "Så vilken dag är tom hos dig?"],
+ ["mobil", "Med ett stämpelkort i mobilen väljer du själv. Dubbla stämplar på tisdagar, till exempel."],
+ ["slut", "Vill du veta mer? Vi på TapPass hjälper dig gärna. Kommentera tisdag, så skickar vi ett DM."]],
+ "gap": [["start", 1, 0.3], ["fest", 1, 0.22], ["fest", 2, 0.45], ["gissa", 1, 0.26], ["gissa", 2, 0.45], ["gissa", 3, 0.26], ["poang", 1, 0.2], ["poang", 2, 0.2], ["poang", 3, 0.3]],
+ "efter": {"start": 0.95, "fest": 0.3, "gissa": 0.4, "poang": 0.7, "du": 0.75, "mobil": 0.55, "slut": 2.0}}

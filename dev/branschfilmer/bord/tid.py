@@ -1,4 +1,12 @@
 import json,re,math,glob,os,difflib,sys
+import numpy as np
+from scipy.io import wavfile
+SR_,X_=wavfile.read('rost/rost.wav'); X_=X_.astype(float)/(32768 if X_.dtype==np.int16 else 1); X_=X_ if X_.ndim==1 else X_.mean(1)
+niva=lambda t:20*np.log10(np.sqrt((X_[max(0,int((t-.006)*SR_)):int((t+.006)*SR_)]**2).mean())+1e-6)
+def bak(s):   # a cut that starts inside a word moves back to where the word begins
+    f=0.
+    while f<.4 and s-f>.02 and max(niva(s-f),niva(s-f-.02))>-46: f+=.01
+    return round(f+.02,3) if f else 0.
 M=json.load(open("manus.json")); GAP={(a,b):c for a,b,c in M.get("gap",[])}; EFTER_=M.get("efter",{})   # longer pauses inside and after a scene
 BPM=100; B=60/BPM
 T=' … '.join(x[1] for x in M['scener'])
@@ -23,6 +31,8 @@ for si,(id,d) in enumerate(zip(SC,delar)):
         if p[0]>A+.1 and p[1]<E-.1 and p[1]-p[0]>.2: s,e=cut.pop(); cut+=[(s,p[0]+.05),(p[1]-.06,e)]
     t={0:.0}.get(si,.1); mp=[]
     for s,e in cut: mp.append((s,e,t)); t+=e-s+GAP.get((id,len(mp)),.13)
+    fel=[bak(s) for s,e,q in mp]; mp=[(s-f,e,q-f) for (s,e,q),f in zip(mp,fel)]
+    if any(fel): print('flyttad kant',id,fel)
     slut=t-.13 if (id,len(mp)) not in GAP else t-GAP[(id,len(mp))]
     def g(x):
         for s,e,q in mp:
