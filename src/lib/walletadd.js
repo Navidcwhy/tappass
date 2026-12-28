@@ -4,8 +4,9 @@ import { Platform } from "react-native";
 // Google Wallet (Android) eller Apple Wallet (iPhone). Servern avgör om det erbjuds.
 
 export const walletPlatform = () => (Platform.OS === "ios" ? "apple" : "google");
-// Apple Wallet heter Plånbok på svenska iPhones, och så står det på Apples svenska märke
-export const walletName = () => (walletPlatform() === "apple" ? "Apple Plånbok" : "Google Wallet");
+// Skriv alltid Apple Wallet (Navids beslut 2026-12-27). På svenska iPhones heter appen Plånbok, och
+// så står det på Apples eget märke, som inte får ändras.
+export const walletName = () => (walletPlatform() === "apple" ? "Apple Wallet" : "Google Wallet");
 
 // status = svaret från wallet_app_status: { ok, cards: { slug: { google, apple } } }
 // "add" = kan läggas till, "added" = finns redan, null = erbjuds inte (eller okänt)
