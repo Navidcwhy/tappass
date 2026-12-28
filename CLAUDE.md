@@ -309,6 +309,17 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - **Källorna i butiksfilmen**, som också står i bild. Ingen av dem gäller svenska caféer, så skriv aldrig att de gör det.
     - Mer än 8 av 10 nya gäster kommer aldrig tillbaka: Bloom Intelligence, 2026, nästan en miljon nya restauranggäster. Företaget säljer marknadsföring för återkommande gäster.
     - Nästan 30 % högre kundvärde på fem år med ett enkelt belöningsprogram: Marketing Science 40(3), 2021, över 5 500 kunder hos en frisörkedja.
+- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är 29–34 s långa MP4-filer med röst och musik. Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
+  - Alla har samma upplägg: ett scenario, problemet, hur stället får gästen att komma tillbaka, en siffra med källa och till sist "Vill du veta mer?". TapPass nämns först i slutet.
+  - Kommentarsordet är olika per bransch, så att det syns var ett svar kommer ifrån: KLIPP, NAGLAR, KAFFE, BULLE, BUKETT och LUNCH.
+  - Filmerna får bara visa sådant appen gör. Når en gäst en mindre belöning väljer hen att ta den eller samla vidare. Skriv aldrig att gästen får båda på samma kort.
+  - **Källorna** står i bild. Bara blommor och restaurang bygger på svenska eller nordiska siffror.
+    - Frisör: Marketing Science 40(3), 2021, nästan 30 % högre kundvärde på fem år.
+    - Naglar: Boulevard, 2023, mer än hälften av nya salongskunder kommer inte tillbaka. Boulevard säljer bokningssystem i USA.
+    - Café: Kivetz m.fl., Journal of Marketing Research, 2006, omkring 20 % kortare tid mellan köpen nära gratiskoppen.
+    - Bageri: Paytronix om Great Harvest Bread Co., 35 % fler besök än en kontrollgrupp. Paytronix säljer lojalitetssystem, och varken datum eller gruppernas storlek står i texten.
+    - Blommor: Växttrender 2024, Plantagen och HUI Research, 1 019 svarande.
+    - Restaurang: YouGov, 2020, 81 % av vuxna i Norden.
 - **Höjdpunkterna på Instagram (@tappassse) sedan 2026-12-27** (Navids önskemål): sju stycken som stavar T A P P A S S, med 7 omslag och 25 storybilder. Alla ligger på en arbetsyta i Claude (`JaCNqhfau3fxHwzTPwMUyv`), där texterna går att ändra och bilderna att exportera.
   - Namn i ordning: TapPass, För butiker, För gäster, Så funkar det, Kom igång, Svar, Miyabi. Jernets höjdpunkt togs bort på Navids önskemål samma kväll och ersattes av Svar (vanliga frågor).
   - Instagram visar den senast ändrade höjdpunkten först. Skapa dem därför bakifrån (Miyabi först, TapPass sist). Läggs något till i en av dem hamnar den först, och ordet stavas fel tills de andra har ändrats i samma ordning.
