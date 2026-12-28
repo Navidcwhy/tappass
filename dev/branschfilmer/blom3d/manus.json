@@ -1,0 +1,89 @@
+{
+ "fart": 1.11,
+ "scener": [
+  [
+   "start",
+   "Kvinnan som skapade mors dag greps av polisen. Hon försökte stoppa folk som sålde blommor."
+  ],
+  [
+   "nejlika",
+   "Varför? Den vita nejlikan var hennes egen idé. Mammas favoritblomma. Men varje maj höjde blomsterhandlarna priset."
+  ],
+  [
+   "krig",
+   "Då bad hon alla sluta köpa. Hon kallade handlarna för banditer, pirater och termiter."
+  ],
+  [
+   "vard",
+   "Nitton år senare är hon gammal och sjuk. Gissa vilka som hjälper till att betala vården. Blomsterhandlarna."
+  ],
+  [
+   "idag",
+   "I dag är mors dag årets största blomdag. Tvåan är alla hjärtans dag. Då säljer butikerna för nästan en hel månad. På en enda dag."
+  ],
+  [
+   "torsdag",
+   "Men en vanlig torsdag då? Nästan varannan svensk tycker att blommor förgyller vardagen. De behöver bara en anledning."
+  ],
+  [
+   "mobil",
+   "En stämpel i mobilen för varje bukett. Den sjätte bjuder du på."
+  ],
+  [
+   "slut",
+   "Vill du veta mer? Vi på TapPass hjälper dig gärna. Kommentera bukett, så skickar vi ett DM."
+  ]
+ ],
+ "gap": [
+  [
+   "nejlika",
+   0,
+   0.12
+  ],
+  [
+   "nejlika",
+   2,
+   0.2
+  ],
+  [
+   "vard",
+   1,
+   0.36
+  ],
+  [
+   "vard",
+   2,
+   0.3
+  ],
+  [
+   "idag",
+   2,
+   0.16
+  ],
+  [
+   "idag",
+   3,
+   0.24
+  ],
+  [
+   "torsdag",
+   1,
+   0.3
+  ],
+  [
+   "torsdag",
+   2,
+   0.24
+  ]
+ ],
+ "efter": {
+  "start": 0.12,
+  "nejlika": 0.22,
+  "krig": 0.3,
+  "vard": 0.75,
+  "idag": 0.6,
+  "torsdag": 0.25,
+  "mobil": 0.4,
+  "slut": 1.9
+ }
+}

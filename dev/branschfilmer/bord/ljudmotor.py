@@ -22,7 +22,7 @@ def kor(namn,data,musik,FX,tempo=100,lagen=('alla','musik','fx')):
     for x in('index.html','artifact-type'): os.symlink(R/'butik'/x,U/x)
     b=json.loads((R/'butik/modules/scenes.json').read_text()); b['fonts']={}; b['scenes']=[dict(id=s,name=s,dur=d) for s,_,d in T['scen']]; (U/'modules/scenes.json').write_text(json.dumps(b)); (U/'modules/base.css').write_text('')
     for s,_,_ in T['scen']: (U/'modules'/('scene-%s.js'%s)).write_text("kit.scene('%s',{init(){},render(){}});"%s)
-    G={}; her=os.getcwd()
+    G=json.load(open('gain.json')) if os.path.exists('gain.json') else {}; her=os.getcwd()   # a run of one part keeps the gain of the others
     for m in lagen:
         s=START%tempo+data
         if m!='fx': s+=musik

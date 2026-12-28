@@ -11,7 +11,7 @@ Sex Instagramfilmer: frisör, naglar, café (`kaffe`), bageri (`bulle`), blommor
 
 Rösterna och själva animationsmotorn (Claudes Motion) ligger inte här, eftersom repot är publikt. Källorna till siffrorna står i CLAUDE.md på main.
 
-## Bordsfilmerna (cafe, frisor3d, rest3d och bageri3d)
+## Bordsfilmerna (cafe, frisor3d, rest3d, bageri3d och blom3d)
 
 - `bord/karna.js` har allt som är gemensamt: bordet, kameran, solljuset, texten, telefonen och slutscenen. En ny film behöver en egen `film.js` med stationer, kamera och scener.
 - `bord/tid.py` läser `manus.json` och rösten (`rost/rost.json`, `rost/rost.pau.json`) och räknar ut `tid.json`. `bord/rita.mjs` ritar stillbilder eller film från mappen man står i.
@@ -31,3 +31,13 @@ Rösterna och själva animationsmotorn (Claudes Motion) ligger inte här, efters
 - Hästen travar på musikens åttondelar (0,3 s), så att hovslagen i trummorna stämmer med bilden.
 - Rubrikerna följer skärmen och inte bordet. Sätt därför `ut` på varje rubrik till strax före nästa kamerasvep, annars hänger de kvar i nästa scen.
 - Typsnittet i lagboken är UnifrakturCook (`@fontsource/unifrakturcook`), omgjort till TTF.
+
+### Det som är nytt i blom3d
+
+- `bord/figurer.py` har figurerna och blommorna som delas av filmerna: `gubbe()`, `huvud()`, `arm()`, `skrift()` (upphöjd text), `blomma()` (nejlika, ros, tulpan, prästkrage och gerbera), `bukett()` och `hink()`. Utgå från den i nästa film.
+- Kör `bord/kant.py sp` efter `sprites.py`. Det tonar ut skuggorna före bildens kant, annars syns svaga rektanglar runt sakerna på en slät yta.
+- Vita blommor blir lätt överexponerade. Den stora nejlikan är därför ljusgrå i modellen och ser vit ut i bild.
+- En figur som fyller halva bilden behöver skärpa 1,8–1,9 i `LISTA`. Det tar ett par minuter per figur, så provrendera först med `SKALA=.45 SPP=6`.
+- I `film.js`: `kasta()` och `flyg()` får saker att flyga, studsa en gång och bli liggande. `bricka()` är en skylt på skärmen som hör till en punkt på bordet. `kall()` kan få en mörk platta bakom texten när blommor ligger under.
+- Torsdagen är grå tack vare ett lager i läget `saturation`, och färgen kommer tillbaka på ordet "förgyller".
+- `ljudmotor.py` behåller ljudnivåerna för de delar som inte körs om. Efter en ändring av effekterna räcker `python3 ljud.py alla fx`.
