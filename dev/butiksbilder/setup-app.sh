@@ -42,6 +42,8 @@ a.expo.web = { output: "single", bundler: "metro" };
 fs.writeFileSync("app.json", JSON.stringify(a, null, 2) + "\n");
 '
 
+# test: länkar till appen öppnas med window.__openUrl(url)
+sed -i 's#^  const \[moveCode, setMoveCode\]#  if (typeof window !== "undefined") window.__openUrl = (u) => handleUrl(u);\n&#' App.js
 npm ci --no-audit --no-fund
 npx expo install react-dom react-native-web @expo/metro-runtime
 CI=1 npx expo export --platform web --output-dir dist
