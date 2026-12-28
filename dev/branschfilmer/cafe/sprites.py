@@ -134,6 +134,7 @@ ALLA = dict(
  tpstampel=(tpstampel, 22, 22, 4.5, -1, 4.6), trastampel=(tradstampel, 14, 14, 2.6, -.5, 2.4), telefon=(telefon, 14, 18, .6, 0, 0),
  t156=(lambda: siffra('15,6', '#FFF8EA', '#D03A1E', mellan=1.0), 34, 17, 3.5, -1, 3), t127=(lambda: siffra('12,7', '#FFF8EA', '#7FA61C', mellan=1.0), 34, 17, 3.5, -1, 3), t108=(lambda: siffra('108', '#FFD25A', '#D98A14', 12, 3.4, mellan=1.0), 36, 22, 4, -1, 4), t10000=(lambda: siffra('10 000', '#FFFAF0', '#8A4B27', 8, 2.4, mellan=1.0), 44, 15, 3.5, -1, 3),
  t20=(lambda: siffra('20 %', '#FFF8EA', '#D03A1E', 8, mellan=1.06), 40, 16, 3.5, -1, 3), ord=(lambda: siffra('KAFFE', '#D3F05E', '#7C9E22', 8, 2.6, mellan=1.0), 42, 16, 3.5, -1, 3), fraga=(lambda: siffra('?', '#F2583A', '#A82C14', 12, 3.4), 20, 22, 4, -1, 4),
+ fel=(lambda: siffra('Fel.', '#FFF8EA', '#7E1A0B', 14, 4.2, mellan=1.0), 44, 26, 4, -1, 5), lika=(lambda: siffra('=', '#FFF8EA', '#D98A14', 10, 3, mellan=1.0), 22, 16, 3.5, -1, 3),
  kub=(tarning, 6, 5, .6, 0, .5), sked=(sked, 16, 6, .3, 0, .2))
 if __name__ == '__main__':
     for n in (sys.argv[1:] or ALLA):

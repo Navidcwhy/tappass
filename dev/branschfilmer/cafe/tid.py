@@ -1,10 +1,11 @@
 import json,re,math,glob,os,difflib,sys
+GAP={('start',1):.12,('lopp',1):.3,('lopp',3):.55}   # längre paus efter Fel och efter siffrorna
 BPM=100; B=60/BPM
-T="Två stämpelkort. Båda ger gratis kaffe efter tio köp. Men det ena blev fullt nästan tre dagar snabbare. Ser du vilket? … Det här är ett riktigt experiment. Hundraåtta gäster på ett amerikanskt café fick varsitt kort, helt slumpmässigt. … Det ena hade tio tomma rutor. Det andra hade tolv, men två var redan stämplade. Alltså exakt lika långt kvar. … Det tomma kortet tog i snitt femton komma sex dagar att fylla. Det andra, tolv komma sju. … Forskarna följde också tiotusen kaffeköp på samma café. Ju närmare gratiskoppen gästerna kom, desto tätare kom de tillbaka. … Så det är inte bara gratiskaffet som lockar. Det är känslan av att redan vara på väg. … Den känslan får plats i mobilen. Där ser gästen varje gång hur lite som är kvar. … Vill du veta mer? Vi på TapPass hjälper dig gärna. Kommentera kaffe, så skickar vi ett DM."
-SC=['hook','test','kort','lopp','kop','slutsats','mobil','slut']
+T='Det här är ett riktigt experiment. Hundraåtta cafégäster fick stämpelkort av folk som låtsades jobba där. … De var utskickade av forskare. Och alla fick inte samma kort. … Det ena hade tio tomma rutor. Det andra hade tolv, men två var redan stämplade. Alltså exakt lika långt kvar till gratiskaffet. … Så det borde inte göra någon skillnad. Eller hur? … Fel. Det tomma kortet tog nästan sexton dagar att fylla. Det andra, knappt tretton. Men varför? … Svaret fanns i tiotusen kaffeköp. Ju närmare gratiskoppen gästerna var, desto snabbare kom de tillbaka. … Två stämplar i förväg räckte för att målet skulle kännas närmare. … Så nu är frågan: vet dina gäster hur nära de är? I mobilen ser de det varje gång. … Vill du veta mer? Vi på TapPass hjälper dig gärna. Kommentera kaffe, så skickar vi ett DM.'
+SC=['start','forskare','kort','skillnad','lopp','kop','slutsats','mobil','slut']
 norm=lambda s:re.sub(r'[^a-zåäöé0-9]','',s.lower())
-F=1.06   # rösten går lite snabbare (samma tonhöjd)
-W=[dict(w=x['w'],a=x['a']/F,b=x['b']/F) for x in json.load(open('rost/fakta.json'))['w']]; pau=[[p/F,q/F] for p,q in json.load(open('rost/fakta.pau.json'))]
+F=1.08   # rösten går lite snabbare (samma tonhöjd)
+W=[dict(w=x['w'],a=x['a']/F,b=x['b']/F) for x in json.load(open('rost/ny.json'))['w']]; pau=[[p/F,q/F] for p,q in json.load(open('rost/ny.pau.json'))]
 delar=[p.split() for p in T.split('…')]; allt=[x for p in delar for x in p]; a=[norm(x) for x in allt]; b=[norm(x['w']) for x in W]; tid=[None]*len(a)
 for tag,i1,i2,j1,j2 in difflib.SequenceMatcher(None,a,b,autojunk=False).get_opcodes():
     if tag=='delete': continue
@@ -19,15 +20,15 @@ for si,(id,d) in enumerate(zip(SC,delar)):
     inn=[p for p in pau if p[0]<A+.12 and p[1]>A-.35]; ute=[p for p in pau if p[1]>E-.1 and p[0]<E+.45]
     A=max(0,(inn[-1][1] if inn else A)-.03); E=(ute[0][0] if ute else E)+.05; cut=[(A,E)]
     for p in pau:
-        if p[0]>A+.1 and p[1]<E-.1 and p[1]-p[0]>.5: s,e=cut.pop(); cut+=[(s,p[0]+.05),(p[1]-.03,e)]
-    t={0:.35}.get(si,.2); mp=[]
-    for s,e in cut: mp.append((s,e,t)); t+=e-s+.36
-    slut=t-.36
+        if p[0]>A+.1 and p[1]<E-.1 and p[1]-p[0]>.2: s,e=cut.pop(); cut+=[(s,p[0]+.05),(p[1]-.03,e)]
+    t={0:.0}.get(si,.1); mp=[]
+    for s,e in cut: mp.append((s,e,t)); t+=e-s+GAP.get((id,len(mp)),.13)
+    slut=t-.13 if (id,len(mp)) not in GAP else t-GAP[(id,len(mp))]
     def g(x):
         for s,e,q in mp:
             if x<=e+.02: return q+max(0,x-s)
         return mp[-1][2]+x-mp[-1][0]
-    D=math.ceil((slut+{len(SC)-1:2.2,0:.35,3:1.6,4:.8}.get(si,.2))/B)*B
+    D=math.ceil((slut+{len(SC)-1:2.0,3:.12,4:.55,5:.75,6:.35,7:.25}.get(si,.08))/(B/2))*(B/2)
     scen.append((id,round(T0,3),round(D,3))); seg+=[(round(s,3),round(e,3),round(T0+q,3)) for s,e,q in mp]
     ord_+=[(id,x,round(T0+g(w[0]),3),round(T0+g(w[1]),3)) for x,w in zip(d,wt)]; T0+=D; pos+=n
 json.dump(dict(dur=round(T0,3),scen=scen,seg=seg,ord=ord_,B=B),open('tid.json','w'),ensure_ascii=False,indent=0)
