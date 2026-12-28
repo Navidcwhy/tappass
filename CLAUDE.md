@@ -309,7 +309,7 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - **Källorna i butiksfilmen**, som också står i bild. Ingen av dem gäller svenska caféer, så skriv aldrig att de gör det.
     - Mer än 8 av 10 nya gäster kommer aldrig tillbaka: Bloom Intelligence, 2026, nästan en miljon nya restauranggäster. Företaget säljer marknadsföring för återkommande gäster.
     - Nästan 30 % högre kundvärde på fem år med ett enkelt belöningsprogram: Marketing Science 40(3), 2021, över 5 500 kunder hos en frisörkedja.
-- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är 29–34 s långa MP4-filer med röst och musik, utom cafefilmen som är 63 s. Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
+- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är 29–34 s långa MP4-filer med röst och musik, utom cafefilmen som är 53 s. Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
   - Alla har samma upplägg: ett scenario, problemet, hur stället får gästen att komma tillbaka, en siffra med källa och till sist "Vill du veta mer?". TapPass nämns först i slutet.
   - Kommentarsordet är olika per bransch, så att det syns var ett svar kommer ifrån: KLIPP, NAGLAR, KAFFE, BULLE, BUKETT och LUNCH.
   - Filmerna får bara visa sådant appen gör. Når en gäst en mindre belöning väljer hen att ta den eller samla vidare. Skriv aldrig att gästen får båda på samma kort.
@@ -317,10 +317,15 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
     - Frisör: Marketing Science 40(3), 2021, nästan 30 % högre kundvärde på fem år.
     - Naglar: Boulevard, 2023, mer än hälften av nya salongskunder kommer inte tillbaka. Boulevard säljer bokningssystem i USA.
     - Café: Kivetz, Urminsky och Zheng, Journal of Marketing Research, februari 2006 (ett café på ett amerikanskt universitet). 108 gäster lottades mellan ett kort med 10 tomma rutor (15,6 dagar i snitt) och ett med 12 rutor där 2 var stämplade (12,7 dagar). I omkring 10 000 kaffeköp på samma café blev tiden mellan köpen omkring 20 % kortare nära gratiskoppen.
-  - **Cafefilmen gjordes om samma dag** på Navids önskemål: berättelserna ska bygga mer på fakta, och han ville se en ny design. Den berättar om experimentet ovan och visar ett cafébord i 3D i stället för tecknade figurer. Fråga om de andra fem ska göras om på samma sätt.
     - Bageri: Paytronix om Great Harvest Bread Co., 35 % fler besök än en kontrollgrupp. Paytronix säljer lojalitetssystem, och varken datum eller gruppernas storlek står i texten.
     - Blommor: Växttrender 2024, Plantagen och HUI Research, 1 019 svarande.
     - Restaurang: YouGov, 2020, 81 % av vuxna i Norden.
+  - **Cafefilmen gjordes om samma dag** på Navids önskemål: berättelserna ska bygga mer på fakta, och han ville se en ny design. Den berättar om experimentet ovan och visar ett cafébord i 3D i stället för tecknade figurer. Han gillade den typen. Fråga om de andra fem ska göras om på samma sätt.
+  - **Så ska manusen byggas** (Navids önskemål 2026-12-28, efter första versionen av cafefilmen):
+    - Börja med det mest oväntade i första meningen. Ingen uppvärmning: han tappade intresset under de första 3–5 sekunderna.
+    - Öppna och stäng loopar. Varje mening svarar på något och får tittaren att undra över nästa. Exempel: "Alla fick inte samma kort." "Eller hur?" "Fel." "Men varför?"
+    - Klipp bort pauserna mellan meningarna.
+    - Studien säger att forskarnas assistenter låtsades vara cafépersonal. Den säger inte om gästerna visste att de var med i en studie, så skriv aldrig det.
 - **Höjdpunkterna på Instagram (@tappassse) sedan 2026-12-27** (Navids önskemål): sju stycken som stavar T A P P A S S, med 7 omslag och 25 storybilder. Alla ligger på en arbetsyta i Claude (`JaCNqhfau3fxHwzTPwMUyv`), där texterna går att ändra och bilderna att exportera.
   - Namn i ordning: TapPass, För butiker, För gäster, Så funkar det, Kom igång, Svar, Miyabi. Jernets höjdpunkt togs bort på Navids önskemål samma kväll och ersattes av Svar (vanliga frågor).
   - Instagram visar den senast ändrade höjdpunkten först. Skapa dem därför bakifrån (Miyabi först, TapPass sist). Läggs något till i en av dem hamnar den först, och ordet stavas fel tills de andra har ändrats i samma ordning.
