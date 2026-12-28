@@ -1,0 +1,16 @@
+{
+ "fart": 1.1,
+ "scener": [
+  ["start", "En läkare filade ett streck i sin egen tumnagel. Varje månad. I trettiofem år."],
+  ["glomde", "Han glömde bara två gånger."],
+  ["varfor", "Varför? Han ville veta hur fort den växer. Svaret: ungefär en millimeter var tionde dag."],
+  ["glipan", "Räkna nu på din kund. Efter tre veckor syns glipan. Två millimeter. Då är det dags att boka igen. Men hos vem?"],
+  ["hundra", "Av hundra nya salongskunder kommer bara fyrtiofem tillbaka."],
+  ["trappan", "Men här är det märkliga. Av dem som kommer en andra gång kommer sju av tio en tredje. Och sedan nästan åtta av tio en fjärde."],
+  ["vinn", "Det är alltså det andra besöket du ska vinna. Så ge kunden något redan då."],
+  ["mobil", "En stämpel i mobilen varje gång. Och en liten present vid den andra."],
+  ["slut", "Vill du veta mer? Vi på TapPass hjälper dig gärna. Kommentera naglar, så skickar vi ett DM."]
+ ],
+ "gap": [["start", 1, 0.2], ["start", 2, 0.22], ["varfor", 0, 0.14], ["varfor", 2, 0.28], ["glipan", 3, 0.2], ["glipan", 4, 0.22], ["vinn", 1, 0.2], ["mobil", 1, 0.2]],
+ "efter": {"start": 0.3, "glomde": 0.55, "varfor": 0.45, "glipan": 0.6, "hundra": 0.4, "trappan": 0.45, "vinn": 0.3, "mobil": 0.7, "slut": 1.9}
+}

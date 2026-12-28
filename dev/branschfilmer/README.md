@@ -11,7 +11,9 @@ Sex Instagramfilmer: frisör, naglar, café (`kaffe`), bageri (`bulle`), blommor
 
 Rösterna och själva animationsmotorn (Claudes Motion) ligger inte här, eftersom repot är publikt. Källorna till siffrorna står i CLAUDE.md på main.
 
-## Bordsfilmerna (cafe, frisor3d, rest3d, bageri3d och blom3d)
+## Bordsfilmerna (cafe, frisor3d, rest3d, bageri3d, blom3d och naglar3d)
+
+Sedan kvällen den 28 december 2026 är alla sex filmerna bordsfilmer. Filerna ovan (`manus.json`, `bygg.py`, `lib/`, `filmer/`) hör till de första versionerna.
 
 - `bord/karna.js` har allt som är gemensamt: bordet, kameran, solljuset, texten, telefonen och slutscenen. En ny film behöver en egen `film.js` med stationer, kamera och scener.
 - `bord/tid.py` läser `manus.json` och rösten (`rost/rost.json`, `rost/rost.pau.json`) och räknar ut `tid.json`. `bord/rita.mjs` ritar stillbilder eller film från mappen man står i.
@@ -41,3 +43,13 @@ Rösterna och själva animationsmotorn (Claudes Motion) ligger inte här, efters
 - I `film.js`: `kasta()` och `flyg()` får saker att flyga, studsa en gång och bli liggande. `bricka()` är en skylt på skärmen som hör till en punkt på bordet. `kall()` kan få en mörk platta bakom texten när blommor ligger under.
 - Torsdagen är grå tack vare ett lager i läget `saturation`, och färgen kommer tillbaka på ordet "förgyller".
 - `ljudmotor.py` behåller ljudnivåerna för de delar som inte körs om. Efter en ändring av effekterna räcker `python3 ljud.py alla fx`.
+
+### Det som är nytt i naglar3d
+
+- `bord/mer.js` har de hjälpfunktioner i JavaScript som bordsfilmerna delar (`rubrik()`, `kall()`, `bricka()`, `kasta()`, `damm()` med flera). Ladda den efter `dim.js` och före `film.js`, och definiera inte samma namn i `film.js`. De äldre filmerna har egna kopior.
+- `lager(djup, funktion)` i `karna.js` ritar något för hand mellan sakernas bilder. Strecken på nageln, linjalen och texten på trappstegen ritas så, och figurerna framför täcker dem rätt.
+- Läkarens tumme är gjord i skala 10:1. En centimeter på bordet är alltså en millimeter på nageln, så linjalen och strecket stämmer med varandra.
+- Trappstegens höjd är andelen kunder som försvinner före besöket: 55, 30 och 21 %. Trappan är tre bilder (`tr1`–`tr3`) och två block som faller (`trB`, `trC`). Bilden byts när blocket landar, så ljuset och skuggorna är alltid riktiga.
+- Musiken går upp två halvtoner för varje block. Det styrs av `halv()` i `ljud.py`, som ger varje halvtakt sitt ackord och sin del av melodin.
+- De sju fingrarna (`fing0`–`fing6`) har olika stor glipa men samma skugga, så skuggan renderas bara en gång.
+- Filmen börjar i närbild och zoomar ut på ordet "tumnagel". Då syns det först där vad läkaren filar på.

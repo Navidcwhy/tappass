@@ -15,12 +15,13 @@ const P = (x, y, z = 0) => [W / 2 + (x - cam.x) * cam.z, H / 2 - ((y - cam.y) * 
 const DIM = { tpstampel: [22, 22, 4.5, -1, 4.6], telefon: [14, 18, .6, 0, 0], fraga: [20, 22, 4, -1, 4] };
 const lista = [];   // things standing up this frame: drawn after everything flat, back to front
 function sak(n, x, y, o = {}) { const z = o.z || 0, k = o.k ?? 1, al = o.a ?? 1; if (al <= 0 || k <= .01) return; lista.push({ n, x, y, z, k, al, d: o.d ?? y, skugga: o.skugga ?? 1 }); }
+const lager = (d, f) => lista.push({ f, d });   // something drawn by hand at depth d, between the pictures
 function ritaSaker() {
   const box = (s, dx = 0, dy = 0) => { const [b, h, cx, cy, cz] = DIM[s.n], [X, Y] = P(s.x + cx * s.k, s.y + cy * s.k, cz * s.k); return [X - b * s.k * cam.z / 2 + dx, Y - h * s.k * cam.z / 2 + dy, b * s.k * cam.z, h * s.k * cam.z]; };
   const syns = b => b[0] < W && b[1] < H && b[0] + b[2] > 0 && b[1] + b[3] > 0;
-  for (const s of lista) { const b = box(s, s.z * SX * cam.z, -s.z * SY * SE * cam.z); if (!syns(b) || !s.skugga) continue; g.globalAlpha = .92 * s.al * s.skugga * Math.exp(-s.z / 26); g.drawImage(valj(s.n + '_s', b[2]), ...b); }
+  for (const s of lista) { if (s.f) continue; const b = box(s, s.z * SX * cam.z, -s.z * SY * SE * cam.z); if (!syns(b) || !s.skugga) continue; g.globalAlpha = .92 * s.al * s.skugga * Math.exp(-s.z / 26); g.drawImage(valj(s.n + '_s', b[2]), ...b); }
   EFTER.forEach(f => f()); EFTER = []; lista.sort((a, b) => b.d - a.d);
-  for (const s of lista) { const b = box(s, 0, -s.z * CE * cam.z); if (!syns(b)) continue; g.globalAlpha = s.al; g.drawImage(valj(s.n, b[2]), ...b); }
+  for (const s of lista) { if (s.f) { g.globalAlpha = 1; s.f(); g.globalAlpha = 1; continue; } const b = box(s, 0, -s.z * CE * cam.z); if (!syns(b)) continue; g.globalAlpha = s.al; g.drawImage(valj(s.n, b[2]), ...b); }
   g.globalAlpha = 1; lista.length = 0; OVAN.forEach(f => f()); OVAN = [];
 }
 // smaller copies for small sizes, so that a hundred things are quick and clean
