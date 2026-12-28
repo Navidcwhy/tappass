@@ -309,18 +309,23 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - **Källorna i butiksfilmen**, som också står i bild. Ingen av dem gäller svenska caféer, så skriv aldrig att de gör det.
     - Mer än 8 av 10 nya gäster kommer aldrig tillbaka: Bloom Intelligence, 2026, nästan en miljon nya restauranggäster. Företaget säljer marknadsföring för återkommande gäster.
     - Nästan 30 % högre kundvärde på fem år med ett enkelt belöningsprogram: Marketing Science 40(3), 2021, över 5 500 kunder hos en frisörkedja.
-- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är 29–34 s långa MP4-filer med röst och musik, utom cafefilmen som är 53 s. Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
+- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är 29–34 s långa MP4-filer med röst och musik, utom cafefilmen (53 s) och frisörfilmen (51 s). Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
   - Alla har samma upplägg: ett scenario, problemet, hur stället får gästen att komma tillbaka, en siffra med källa och till sist "Vill du veta mer?". TapPass nämns först i slutet.
   - Kommentarsordet är olika per bransch, så att det syns var ett svar kommer ifrån: KLIPP, NAGLAR, KAFFE, BULLE, BUKETT och LUNCH.
   - Filmerna får bara visa sådant appen gör. Når en gäst en mindre belöning väljer hen att ta den eller samla vidare. Skriv aldrig att gästen får båda på samma kort.
   - **Källorna** står i bild. Bara blommor och restaurang bygger på svenska eller nordiska siffror.
-    - Frisör: Marketing Science 40(3), 2021, nästan 30 % högre kundvärde på fem år.
+    - Frisör: Gopalakrishnan, Jiang, Nevskaya och Thomadsen, Marketing Science 40(3), 2021 (5 544 kunder hos en frisörkedja för män, följda i 30 månader).
+      - Medlemmarna fick 5 dollar för varje 100 dollar. Bara 5 % av dem använde någonsin en kupong.
+      - Kundvärdet blev ändå nästan 30 % högre på fem år, enligt forskarnas beräkning.
+      - Beloppet per besök ändrades inte, och tiden mellan besöken (i snitt 50 dagar) blev 2–3 dagar kortare.
+      - Nästan var fjärde av dem som annars hade slutat komma stannade kvar (23 % lägre bortfall). Det stod för omkring 80 % av ökningen.
+      - Forskarna tror att det beror på känslan av att vara medlem, men de testade inte det. Studien gäller en enda kedja och ett rabattprogram, inte stämpelkort.
     - Naglar: Boulevard, 2023, mer än hälften av nya salongskunder kommer inte tillbaka. Boulevard säljer bokningssystem i USA.
     - Café: Kivetz, Urminsky och Zheng, Journal of Marketing Research, februari 2006 (ett café på ett amerikanskt universitet). 108 gäster lottades mellan ett kort med 10 tomma rutor (15,6 dagar i snitt) och ett med 12 rutor där 2 var stämplade (12,7 dagar). I omkring 10 000 kaffeköp på samma café blev tiden mellan köpen omkring 20 % kortare nära gratiskoppen.
     - Bageri: Paytronix om Great Harvest Bread Co., 35 % fler besök än en kontrollgrupp. Paytronix säljer lojalitetssystem, och varken datum eller gruppernas storlek står i texten.
     - Blommor: Växttrender 2024, Plantagen och HUI Research, 1 019 svarande.
     - Restaurang: YouGov, 2020, 81 % av vuxna i Norden.
-  - **Cafefilmen gjordes om samma dag** på Navids önskemål: berättelserna ska bygga mer på fakta, och han ville se en ny design. Den berättar om experimentet ovan och visar ett cafébord i 3D i stället för tecknade figurer. Han gillade den typen. Fråga om de andra fem ska göras om på samma sätt.
+  - **Cafefilmen gjordes om samma dag** på Navids önskemål: berättelserna ska bygga mer på fakta, och han ville se en ny design. Den berättar om experimentet ovan och visar ett cafébord i 3D i stället för tecknade figurer. Han gillade den typen. Frisörfilmen gjordes om på samma sätt samma dag. Naglar, bageri, blommor och restaurang är kvar i den gamla stilen; fråga om de ska göras om. Koden som bordsfilmerna delar ligger i `dev/branschfilmer/bord`.
   - **Så ska manusen byggas** (Navids önskemål 2026-12-28, efter första versionen av cafefilmen):
     - Börja med det mest oväntade i första meningen. Ingen uppvärmning: han tappade intresset under de första 3–5 sekunderna.
     - Öppna och stäng loopar. Varje mening svarar på något och får tittaren att undra över nästa. Exempel: "Alla fick inte samma kort." "Eller hur?" "Fel." "Men varför?"
