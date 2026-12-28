@@ -12,6 +12,7 @@ export type WebCard = {
   reward: string | null;
   rewardShort: string | null;
   tiers: Tier[];
+  minOrder?: number | null; // minsta ordervärde i kronor (null = ingen regel)
   website: string | null;
   logoVersion: number;
   stamps: number;
@@ -153,6 +154,16 @@ export function tone(ink: string | null | undefined): Tone {
     muted: hslToHex(h, s < 0.08 ? s : 0.12, 0.3),
   };
 }
+
+// ── Minsta ordervärde ─────────────────────────────────────────────────────
+// Butikens regel för en stämpel. Den visas bara: stämpeln har ingen koppling till kassan.
+export const minOrder = (value: unknown): number | null =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10000
+    ? value
+    : null;
+
+export const formatKr = (kr: number) =>
+  `${String(kr).replace(/\B(?=(\d{3})+$)/g, "\u00a0")}\u00a0kr`;
 
 // ── Belöningar ───────────────────────────────────────────────────────────
 export type RewardOption = { at: number; text: string; title: string; full: boolean };

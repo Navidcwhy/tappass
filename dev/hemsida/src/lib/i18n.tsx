@@ -201,7 +201,7 @@ type Dict = {
     chainStamps7d: string; chainStamps30d: string; chainCustomers30d: string; chainCustomersNote: string; chainRedeemed30d: string;
     chain7d: string; chain30d: string; chainCustomersShort: string; chainRedeemedShort: string;
     chainLastStamp: string; chainToday: string; chainNotFound: string; chainManagedHours: string;
-    chainRewardManaged: (name: string) => string; chainBirthdayManaged: (name: string) => string;
+    chainRewardManaged: (name: string) => string; chainBirthdayManaged: (name: string) => string; chainMinOrderManaged: (name: string) => string;
     chainProfileManaged: string; chainManagedError: string;
     quietTitle: string; quietHelp: string; quietActiveNow: string; quietNotNow: string; quietNone: string;
     quietPeriod: (n: number) => string; quietFrom: string; quietTo: string; quietDays: string[];
@@ -210,6 +210,8 @@ type Dict = {
     quietVisits30d: string; quietVisitsTotal: string; quietNotes: string; quietErr: string;
     recentTitle: string; recentHelp: string; recentEmpty: string;
     viaTap: string; viaCode: string; yesterday: string;
+    minOrderTitle: string; minOrderHelp: string; minOrderErr: string; minOrderLabel: string; minOrderPlaceholder: string;
+    minOrderHint: string; minOrderPreview: string; minOrderNone: string; minOrderInvalid: string; minOrderSave: string; minOrderSaveErr: string;
     tiersTitle: string; tiersHelp: string; tiersValueHelp: string;
     mainReward: (n: number) => string; mainRewardNote: string; mainRewardValue: string;
     tierStamps: string; tierStampOption: (n: number) => string;
@@ -763,6 +765,7 @@ export const EN: Dict = {
     chainManagedHours: "Quiet hours and time between stamps are set per location – choose View on a location under Chain.",
     chainRewardManaged: (name: string) => `The reward applies at every location in ${name} and is changed by the main account.`,
     chainBirthdayManaged: (name: string) => `The birthday gift applies throughout ${name} and is changed by the main account.`,
+    chainMinOrderManaged: (name: string) => `The minimum spend applies throughout ${name} and is changed by the main account.`,
     chainProfileManaged: "The reward and colour belong to the chain and are changed by the main account.",
     chainManagedError: "Managed by the main account.",
     campaignErr: "Couldn't load the campaign figures right now.",
@@ -794,6 +797,17 @@ export const EN: Dict = {
     viaTap: "Stamp",
     viaCode: "Code",
     yesterday: "yesterday",
+    minOrderTitle: "Minimum spend",
+    minOrderHelp: "Set the smallest purchase that gives a stamp. Customers see the amount in the app, in Apple Wallet and Google Wallet and on tappass.se. The stamp also works for smaller purchases, so your staff decide when a customer may collect one.",
+    minOrderErr: "Couldn't load the minimum spend right now.",
+    minOrderLabel: "Amount in SEK",
+    minOrderPlaceholder: "e.g. 120",
+    minOrderHint: "0 or empty means no minimum. 10,000\u00a0SEK at most.",
+    minOrderPreview: "What customers see",
+    minOrderNone: "No minimum – customers see no text about it.",
+    minOrderInvalid: "Enter a whole number 0–10,000 SEK.",
+    minOrderSave: "Save minimum spend",
+    minOrderSaveErr: "Couldn't save. Try again.",
     tiersTitle: "Rewards",
     tiersHelp: "Customers collect towards your main reward. You can also add up to three smaller rewards along the way – the customer then chooses: redeem a smaller reward now (the card restarts on the stamps beyond it) or keep collecting.",
     tiersValueHelp: "The value is shown to the customer in the app, e.g. “You've received 7 rewards – saved 245 kr”. Enter your regular price, or leave it empty.",
@@ -1450,6 +1464,7 @@ export const SV: Dict = {
     chainManagedHours: "Lugna timmar och väntetid ställs in per ställe – tryck Visa på ett ställe under Kedjan.",
     chainRewardManaged: (name: string) => `Belöningen gäller på alla ställen i ${name} och ändras av huvudkontot.`,
     chainBirthdayManaged: (name: string) => `Födelsedagspresenten gäller i hela ${name} och ändras av huvudkontot.`,
+    chainMinOrderManaged: (name: string) => `Minsta ordervärde gäller i hela ${name} och ändras av huvudkontot.`,
     chainProfileManaged: "Belöning och färg är kedjans och ändras av huvudkontot.",
     chainManagedError: "Ändras av huvudkontot.",
     campaignErr: "Kunde inte hämta kampanjsiffrorna just nu.",
@@ -1481,6 +1496,17 @@ export const SV: Dict = {
     viaTap: "Stämpeln",
     viaCode: "Kod",
     yesterday: "igår",
+    minOrderTitle: "Minsta ordervärde",
+    minOrderHelp: "Ange det minsta köpet som ger en stämpel. Kunden ser beloppet i appen, i Apple Wallet och Google Wallet och på tappass.se. Stämpeln fungerar även vid mindre köp, så det är ni i kassan som avgör när kunden får stämpla.",
+    minOrderErr: "Kunde inte hämta minsta ordervärdet just nu.",
+    minOrderLabel: "Belopp i kronor",
+    minOrderPlaceholder: "t.ex. 120",
+    minOrderHint: "0 eller tomt betyder ingen gräns. Högst 10\u00a0000\u00a0kr.",
+    minOrderPreview: "Så ser kunden det",
+    minOrderNone: "Ingen gräns – kunden ser ingen text om belopp.",
+    minOrderInvalid: "Ange ett heltal 0–10\u00a0000\u00a0kr.",
+    minOrderSave: "Spara minsta ordervärde",
+    minOrderSaveErr: "Kunde inte spara. Försök igen.",
     tiersTitle: "Belöningar",
     tiersHelp: "Kunden samlar till er huvudbelöning. Ni kan också lägga till upp till tre mindre belöningar på vägen – då väljer kunden själv: lös in en mindre belöning nu (kortet börjar om på stämplarna utöver den) eller samla vidare.",
     tiersValueHelp: "Värdet visas för kunden i appen, t.ex. ”Du har fått 7 belöningar – sparat 245 kr”. Ange ert vanliga pris, eller lämna tomt.",

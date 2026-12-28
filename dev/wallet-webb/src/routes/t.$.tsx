@@ -10,7 +10,7 @@ import {
   sunQuery,
 } from "../lib/store-links";
 import { AppLinks, TapFlow, WebShell, type Lang } from "../components/webcard/WebCard";
-import { inAppBrowser, platformOf, walletTestFlag, type Platform } from "../lib/webcard";
+import { inAppBrowser, minOrder, platformOf, walletTestFlag, type Platform } from "../lib/webcard";
 import { webApi } from "../lib/webcard-api";
 
 // Kunden har läst en TapPass-stämpel utan appen (Android utan appen, iPhone utan appen,
@@ -41,6 +41,7 @@ function TPage() {
   const [lang, setLang] = useState<Lang>("sv");
   const [platform, setPlatform] = useState<Platform | null>(null);
   const [cafeName, setCafeName] = useState<string | null>(null);
+  const [minKr, setMinKr] = useState<number | null>(null);
   const [sun, setSun] = useState("");
   const [walletTest, setWalletTest] = useState(false);
   const [inApp, setInApp] = useState(false);
@@ -59,9 +60,10 @@ function TPage() {
     void Promise.resolve(merchantSupabase.rpc("tag_public_info", { p_token: token }))
       .then(({ data, error }) => {
         if (error || !active || !data || typeof data !== "object") return;
-        const result = data as { ok?: unknown; name?: unknown };
+        const result = data as { ok?: unknown; name?: unknown; min_order_kr?: unknown };
         if (result.ok === true && typeof result.name === "string" && result.name.trim()) {
           setCafeName(result.name.trim());
+          setMinKr(minOrder(result.min_order_kr));
         }
       })
       .catch(() => undefined);
@@ -94,6 +96,7 @@ function TPage() {
           lang={lang}
           platform={platform}
           cafeName={cafeName}
+          minKr={minKr}
           appLinks={appLinks}
           walletTest={walletTest}
           inApp={inApp}

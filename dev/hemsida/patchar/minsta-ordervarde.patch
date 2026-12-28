@@ -1,0 +1,404 @@
+diff --git a/src/components/webcard/WebCard.tsx b/src/components/webcard/WebCard.tsx
+index 6f6a6ce..c8dcabb 100644
+--- a/src/components/webcard/WebCard.tsx
++++ b/src/components/webcard/WebCard.tsx
+@@ -1,5 +1,5 @@
+ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+-import { Check, Clock, Copy as CopyIcon, Gift, Loader2, Sparkles } from "lucide-react";
++import { Check, Clock, Copy as CopyIcon, Gift, Loader2, ReceiptText, Sparkles } from "lucide-react";
+ import wordmarkDark from "../../assets/brand/tappass-wordmark-dark-bg.svg";
+ import googleWalletSv from "../../assets/wallet/google-wallet-sv.svg";
+ import googleWalletEn from "../../assets/wallet/google-wallet-en.svg";
+@@ -12,6 +12,8 @@ import {
+   clockText,
+   crossedReward,
+   formatCode,
++  formatKr,
++  minOrder,
+   nextReward,
+   readyOptions,
+   tone,
+@@ -92,6 +94,7 @@ const SV = {
+   retry: "Försök igen",
+   of: "av",
+   next: (o: RewardOption) => `Nästa: ${o.text} vid ${o.at}`,
++  minOrder: (kr: string) => `Köp för minst ${kr} ger en stämpel`,
+   stores: (n: number) => `Gäller på ${n} ställen`,
+   bonus: "Dubbelstämpel aktiv",
+   ready: "Belöning klar",
+@@ -198,6 +201,7 @@ const EN: Copy = {
+   retry: "Try again",
+   of: "of",
+   next: (o: RewardOption) => `Next: ${o.text} at ${o.at}`,
++  minOrder: (kr: string) => `Spend at least ${kr} to get a stamp`,
+   stores: (n: number) => `Valid at ${n} places`,
+   bonus: "Double stamp active",
+   ready: "Reward ready",
+@@ -331,6 +335,8 @@ function CardFace({ card, copy, fresh = 0 }: { card: WebCard; copy: Copy; fresh?
+   const nxt = nextReward(card);
+   const meta = card.stores && card.stores.length > 1 ? copy.stores(card.stores.length) : card.area;
+   const bonus = card.bonusUntil && new Date(card.bonusUntil).getTime() > Date.now();
++  const collecting = !card.pending && card.stamps < card.needed;
++  const min = minOrder(card.minOrder);
+   return (
+     <section
+       className="rounded-[28px] p-5 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.6)]"
+@@ -368,6 +374,12 @@ function CardFace({ card, copy, fresh = 0 }: { card: WebCard; copy: Copy; fresh?
+           {copy.next(nxt)}
+         </p>
+       ) : null}
++      {collecting && min ? (
++        <p className="mt-2 flex items-center gap-2 text-sm" style={{ color: t.muted }}>
++          <ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" />
++          {copy.minOrder(formatKr(min))}
++        </p>
++      ) : null}
+     </section>
+   );
+ }
+@@ -1250,6 +1262,7 @@ export function TapFlow(props: {
+   lang: Lang;
+   platform: Platform;
+   cafeName: string | null;
++  minKr?: number | null; // minsta ordervärde, visas innan kunden tar stämpeln
+   appLinks: ReactNode;
+   walletTest: boolean;
+   inApp: boolean;
+@@ -1344,6 +1357,12 @@ export function TapFlow(props: {
+                 ? copy.startWallet
+                 : copy.startBody}
+         </p>
++        {props.minKr ? (
++          <p className="mt-4 flex items-center gap-2 text-base text-[var(--canvas)]/80">
++            <ReceiptText className="h-5 w-5 shrink-0 text-[var(--lime)]" aria-hidden="true" />
++            {copy.minOrder(formatKr(props.minKr))}
++          </p>
++        ) : null}
+         {moveOver ? (
+           <CopyLink
+             copy={copy}
+diff --git a/src/lib/i18n.tsx b/src/lib/i18n.tsx
+index ae23906..c1cc2db 100644
+--- a/src/lib/i18n.tsx
++++ b/src/lib/i18n.tsx
+@@ -201,7 +201,7 @@ type Dict = {
+     chainStamps7d: string; chainStamps30d: string; chainCustomers30d: string; chainCustomersNote: string; chainRedeemed30d: string;
+     chain7d: string; chain30d: string; chainCustomersShort: string; chainRedeemedShort: string;
+     chainLastStamp: string; chainToday: string; chainNotFound: string; chainManagedHours: string;
+-    chainRewardManaged: (name: string) => string; chainBirthdayManaged: (name: string) => string;
++    chainRewardManaged: (name: string) => string; chainBirthdayManaged: (name: string) => string; chainMinOrderManaged: (name: string) => string;
+     chainProfileManaged: string; chainManagedError: string;
+     quietTitle: string; quietHelp: string; quietActiveNow: string; quietNotNow: string; quietNone: string;
+     quietPeriod: (n: number) => string; quietFrom: string; quietTo: string; quietDays: string[];
+@@ -210,6 +210,8 @@ type Dict = {
+     quietVisits30d: string; quietVisitsTotal: string; quietNotes: string; quietErr: string;
+     recentTitle: string; recentHelp: string; recentEmpty: string;
+     viaTap: string; viaCode: string; yesterday: string;
++    minOrderTitle: string; minOrderHelp: string; minOrderErr: string; minOrderLabel: string; minOrderPlaceholder: string;
++    minOrderHint: string; minOrderPreview: string; minOrderNone: string; minOrderInvalid: string; minOrderSave: string; minOrderSaveErr: string;
+     tiersTitle: string; tiersHelp: string; tiersValueHelp: string;
+     mainReward: (n: number) => string; mainRewardNote: string; mainRewardValue: string;
+     tierStamps: string; tierStampOption: (n: number) => string;
+@@ -763,6 +765,7 @@ export const EN: Dict = {
+     chainManagedHours: "Quiet hours and time between stamps are set per location – choose View on a location under Chain.",
+     chainRewardManaged: (name: string) => `The reward applies at every location in ${name} and is changed by the main account.`,
+     chainBirthdayManaged: (name: string) => `The birthday gift applies throughout ${name} and is changed by the main account.`,
++    chainMinOrderManaged: (name: string) => `The minimum spend applies throughout ${name} and is changed by the main account.`,
+     chainProfileManaged: "The reward and colour belong to the chain and are changed by the main account.",
+     chainManagedError: "Managed by the main account.",
+     campaignErr: "Couldn't load the campaign figures right now.",
+@@ -794,6 +797,17 @@ export const EN: Dict = {
+     viaTap: "Stamp",
+     viaCode: "Code",
+     yesterday: "yesterday",
++    minOrderTitle: "Minimum spend",
++    minOrderHelp: "Set the smallest purchase that gives a stamp. Customers see the amount in the app, in Apple Wallet and Google Wallet and on tappass.se. The stamp also works for smaller purchases, so your staff decide when a customer may collect one.",
++    minOrderErr: "Couldn't load the minimum spend right now.",
++    minOrderLabel: "Amount in SEK",
++    minOrderPlaceholder: "e.g. 120",
++    minOrderHint: "0 or empty means no minimum. 10,000\u00a0SEK at most.",
++    minOrderPreview: "What customers see",
++    minOrderNone: "No minimum – customers see no text about it.",
++    minOrderInvalid: "Enter a whole number 0–10,000 SEK.",
++    minOrderSave: "Save minimum spend",
++    minOrderSaveErr: "Couldn't save. Try again.",
+     tiersTitle: "Rewards",
+     tiersHelp: "Customers collect towards your main reward. You can also add up to three smaller rewards along the way – the customer then chooses: redeem a smaller reward now (the card restarts on the stamps beyond it) or keep collecting.",
+     tiersValueHelp: "The value is shown to the customer in the app, e.g. “You've received 7 rewards – saved 245 kr”. Enter your regular price, or leave it empty.",
+@@ -1450,6 +1464,7 @@ export const SV: Dict = {
+     chainManagedHours: "Lugna timmar och väntetid ställs in per ställe – tryck Visa på ett ställe under Kedjan.",
+     chainRewardManaged: (name: string) => `Belöningen gäller på alla ställen i ${name} och ändras av huvudkontot.`,
+     chainBirthdayManaged: (name: string) => `Födelsedagspresenten gäller i hela ${name} och ändras av huvudkontot.`,
++    chainMinOrderManaged: (name: string) => `Minsta ordervärde gäller i hela ${name} och ändras av huvudkontot.`,
+     chainProfileManaged: "Belöning och färg är kedjans och ändras av huvudkontot.",
+     chainManagedError: "Ändras av huvudkontot.",
+     campaignErr: "Kunde inte hämta kampanjsiffrorna just nu.",
+@@ -1481,6 +1496,17 @@ export const SV: Dict = {
+     viaTap: "Stämpeln",
+     viaCode: "Kod",
+     yesterday: "igår",
++    minOrderTitle: "Minsta ordervärde",
++    minOrderHelp: "Ange det minsta köpet som ger en stämpel. Kunden ser beloppet i appen, i Apple Wallet och Google Wallet och på tappass.se. Stämpeln fungerar även vid mindre köp, så det är ni i kassan som avgör när kunden får stämpla.",
++    minOrderErr: "Kunde inte hämta minsta ordervärdet just nu.",
++    minOrderLabel: "Belopp i kronor",
++    minOrderPlaceholder: "t.ex. 120",
++    minOrderHint: "0 eller tomt betyder ingen gräns. Högst 10\u00a0000\u00a0kr.",
++    minOrderPreview: "Så ser kunden det",
++    minOrderNone: "Ingen gräns – kunden ser ingen text om belopp.",
++    minOrderInvalid: "Ange ett heltal 0–10\u00a0000\u00a0kr.",
++    minOrderSave: "Spara minsta ordervärde",
++    minOrderSaveErr: "Kunde inte spara. Försök igen.",
+     tiersTitle: "Belöningar",
+     tiersHelp: "Kunden samlar till er huvudbelöning. Ni kan också lägga till upp till tre mindre belöningar på vägen – då väljer kunden själv: lös in en mindre belöning nu (kortet börjar om på stämplarna utöver den) eller samla vidare.",
+     tiersValueHelp: "Värdet visas för kunden i appen, t.ex. ”Du har fått 7 belöningar – sparat 245 kr”. Ange ert vanliga pris, eller lämna tomt.",
+diff --git a/src/lib/webcard.ts b/src/lib/webcard.ts
+index 9dfbc66..b189f48 100644
+--- a/src/lib/webcard.ts
++++ b/src/lib/webcard.ts
+@@ -12,6 +12,7 @@ export type WebCard = {
+   reward: string | null;
+   rewardShort: string | null;
+   tiers: Tier[];
++  minOrder?: number | null; // minsta ordervärde i kronor (null = ingen regel)
+   website: string | null;
+   logoVersion: number;
+   stamps: number;
+@@ -154,6 +155,16 @@ export function tone(ink: string | null | undefined): Tone {
+   };
+ }
+ 
++// ── Minsta ordervärde ─────────────────────────────────────────────────────
++// Butikens regel för en stämpel. Den visas bara: stämpeln har ingen koppling till kassan.
++export const minOrder = (value: unknown): number | null =>
++  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10000
++    ? value
++    : null;
++
++export const formatKr = (kr: number) =>
++  `${String(kr).replace(/\B(?=(\d{3})+$)/g, "\u00a0")}\u00a0kr`;
++
+ // ── Belöningar ───────────────────────────────────────────────────────────
+ export type RewardOption = { at: number; text: string; title: string; full: boolean };
+ 
+diff --git a/src/routes/m.tsx b/src/routes/m.tsx
+index 08a722c..ffc67d2 100644
+--- a/src/routes/m.tsx
++++ b/src/routes/m.tsx
+@@ -9,7 +9,7 @@ import {
+   XAxis,
+   YAxis,
+ } from "recharts";
+-import { Lightbulb } from "lucide-react";
++import { Lightbulb, ReceiptText } from "lucide-react";
+ import { merchantSupabase as sb } from "../lib/merchant-supabase";
+ import wordmark from "../assets/brand/tappass-wordmark.svg";
+ import { useT } from "../lib/i18n";
+@@ -836,6 +836,8 @@ function Dashboard({
+           <QuietHoursSection key={`quiet-${activeToken}`} token={activeToken} onSessionInvalid={handleActiveInvalid} />
+         )}
+ 
++        <MinOrderSection key={`minorder-${activeToken}`} token={activeToken} onSessionInvalid={handleActiveInvalid} />
++
+         <RewardTiersSection key={`rewards-${activeToken}`} token={activeToken} onSessionInvalid={handleActiveInvalid} />
+ 
+         <BirthdaySection key={`birthday-${activeToken}`} token={activeToken} onSessionInvalid={handleActiveInvalid} />
+@@ -1805,6 +1807,158 @@ function RewardTiersSection({ token, onSessionInvalid }: { token: string; onSess
+   );
+ }
+ 
++// ───────────────────── MINIMUM SPEND ─────────────────────
++// The store's own rule for a stamp. It is only shown to the customer: the stamp has no link to the till.
++
++type MinOrderData = { kr: number | null; managed_by_chain: boolean; chain_name: string | null };
++
++function readMinOrder(d: any): MinOrderData {
++  return {
++    kr: normalizeRewardValue(d.min_order_kr),
++    managed_by_chain: Boolean(d.managed_by_chain),
++    chain_name: typeof d.chain_name === "string" ? d.chain_name : null,
++  };
++}
++
++// Empty or 0 = no rule. Spaces and "kr" are allowed ("1 000 kr").
++function parseMinOrder(raw: string): { kr: number | null; valid: boolean } {
++  const digits = raw.replace(/[\s\u00a0]/g, "").replace(/kr$/i, "");
++  if (digits === "") return { kr: null, valid: true };
++  if (!/^\d{1,9}$/.test(digits)) return { kr: null, valid: false };
++  const kr = Number(digits);
++  return { kr: kr === 0 ? null : kr, valid: kr <= 10_000 };
++}
++
++// The same words as in the app, which is in Swedish in both languages
++function minOrderText(kr: number) {
++  return `Köp för minst ${String(kr).replace(/\B(?=(\d{3})+$)/g, "\u00a0")}\u00a0kr ger en stämpel`;
++}
++
++function MinOrderPreview({ kr, mp }: { kr: number | null; mp: MP }) {
++  return (
++    <div className="flex items-start gap-3 self-start" style={{ background: C.bg, borderRadius: 12, padding: "14px 16px" }}>
++      <ReceiptText aria-hidden="true" size={20} color={C.inkMute} style={{ flexShrink: 0, marginTop: 2 }} />
++      <div className="min-w-0">
++        <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.18em", color: C.inkMute, textTransform: "uppercase" }}>{mp.minOrderPreview}</div>
++        <div style={{ marginTop: 4, color: kr === null ? C.inkMute : C.ink, fontSize: 15 }}>{kr === null ? mp.minOrderNone : minOrderText(kr)}</div>
++      </div>
++    </div>
++  );
++}
++
++function MinOrderSection({ token, onSessionInvalid }: { token: string; onSessionInvalid: () => void }) {
++  const { t } = useT();
++  const mp = t.merchantPage;
++  const [saved, setSaved] = useState<MinOrderData | null>(null);
++  const [value, setValue] = useState("");
++  const [loadErr, setLoadErr] = useState(false);
++  const [busy, setBusy] = useState(false);
++  const [err, setErr] = useState<string | null>(null);
++  const [ok, setOk] = useState<string | null>(null);
++  const mounted = useRef(true);
++
++  const applyLoaded = useCallback((next: MinOrderData) => {
++    setSaved(next);
++    setValue(rewardValueInput(next.kr));
++    setLoadErr(false);
++  }, []);
++
++  useEffect(() => {
++    mounted.current = true;
++    (async () => {
++      const { data, error } = await sb.rpc("merchant_get_min_order", { p_token: token });
++      if (error) throw error;
++      const d: any = data ?? {};
++      if (!mounted.current) return;
++      if (d.error === "bad_session") onSessionInvalid();
++      else if (d.ok) applyLoaded(readMinOrder(d));
++      else throw new Error("min_order");
++    })().catch(() => {
++      if (mounted.current) setLoadErr(true);
++    });
++    return () => {
++      mounted.current = false;
++    };
++  }, [token, onSessionInvalid, applyLoaded]);
++
++  const parsed = parseMinOrder(value);
++  const dirty = saved !== null && (!parsed.valid || parsed.kr !== saved.kr);
++
++  const save = async (event: React.FormEvent) => {
++    event.preventDefault();
++    if (busy || saved === null || !parsed.valid) return;
++    setErr(null);
++    setOk(null);
++    setBusy(true);
++    try {
++      const { data, error } = await sb.rpc("merchant_set_min_order", { p_token: token, p_kr: parsed.kr });
++      if (error) throw error;
++      const d: any = data ?? {};
++      if (d.ok) {
++        applyLoaded(readMinOrder(d));
++        setOk(mp.saved);
++      } else if (d.error === "bad_session") onSessionInvalid();
++      else if (d.error === "chain_managed") setErr(mp.chainManagedError);
++      else if (d.error === "invalid_value") setErr(mp.minOrderInvalid);
++      else setErr(mp.minOrderSaveErr);
++    } catch {
++      setErr(mp.minOrderSaveErr);
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  return (
++    <section>
++      <h3 style={{ fontFamily: "var(--font-display)", fontSize: 22, color: C.ink }}>{mp.minOrderTitle}</h3>
++      <p style={{ marginTop: 6, color: C.inkMute, fontSize: 14, maxWidth: 640 }}>{mp.minOrderHelp}</p>
++
++      {saved === null && loadErr ? (
++        <div style={{ ...cardStyle, marginTop: 16, padding: 0 }}>
++          <Empty text={mp.minOrderErr} />
++        </div>
++      ) : saved?.managed_by_chain ? (
++        <div style={{ ...cardStyle, marginTop: 16 }}>
++          <p role="status" style={{ color: C.inkMute, fontSize: 13, marginBottom: 14 }}>{mp.chainMinOrderManaged(saved.chain_name ?? "")}</p>
++          <MinOrderPreview kr={saved.kr} mp={mp} />
++        </div>
++      ) : (
++        <form onSubmit={save} noValidate style={{ ...cardStyle, marginTop: 16 }}>
++          {saved === null ? (
++            <Skeleton h={120} />
++          ) : (
++            <>
++              <div className="grid gap-5 md:grid-cols-2">
++                <div className="min-w-0">
++                  <RewardValueField
++                    id="min-order"
++                    label={mp.minOrderLabel}
++                    value={value}
++                    placeholder={mp.minOrderPlaceholder}
++                    error={parsed.valid ? null : mp.minOrderInvalid}
++                    onChange={(next) => {
++                      setValue(next);
++                      setErr(null);
++                      setOk(null);
++                    }}
++                  />
++                  <p style={{ marginTop: 8, color: C.inkMute, fontSize: 12 }}>{mp.minOrderHint}</p>
++                </div>
++                <MinOrderPreview kr={parsed.valid ? parsed.kr : saved.kr} mp={mp} />
++              </div>
++              <div className="flex flex-wrap items-center gap-3">
++                <PrimaryBtn disabled={busy || !dirty || !parsed.valid}>{busy ? mp.saving : mp.minOrderSave}</PrimaryBtn>
++                {dirty ? <span style={{ marginTop: 16, color: C.warn, fontSize: 12 }}>{mp.quietUnsaved}</span> : null}
++              </div>
++              <Msg err={err} ok={ok} />
++            </>
++          )}
++        </form>
++      )}
++    </section>
++  );
++}
++
+ // ───────────────────── BIRTHDAY GIFT ─────────────────────
+ 
+ type BirthdayData = {
+diff --git a/src/routes/t.$.tsx b/src/routes/t.$.tsx
+index 49d5696..969284a 100644
+--- a/src/routes/t.$.tsx
++++ b/src/routes/t.$.tsx
+@@ -10,7 +10,7 @@ import {
+   sunQuery,
+ } from "../lib/store-links";
+ import { AppLinks, TapFlow, WebShell, type Lang } from "../components/webcard/WebCard";
+-import { inAppBrowser, platformOf, walletTestFlag, type Platform } from "../lib/webcard";
++import { inAppBrowser, minOrder, platformOf, walletTestFlag, type Platform } from "../lib/webcard";
+ import { webApi } from "../lib/webcard-api";
+ 
+ // Kunden har läst en TapPass-stämpel utan appen (Android utan appen, iPhone utan appen,
+@@ -41,6 +41,7 @@ function TPage() {
+   const [lang, setLang] = useState<Lang>("sv");
+   const [platform, setPlatform] = useState<Platform | null>(null);
+   const [cafeName, setCafeName] = useState<string | null>(null);
++  const [minKr, setMinKr] = useState<number | null>(null);
+   const [sun, setSun] = useState("");
+   const [walletTest, setWalletTest] = useState(false);
+   const [inApp, setInApp] = useState(false);
+@@ -59,9 +60,10 @@ function TPage() {
+     void Promise.resolve(merchantSupabase.rpc("tag_public_info", { p_token: token }))
+       .then(({ data, error }) => {
+         if (error || !active || !data || typeof data !== "object") return;
+-        const result = data as { ok?: unknown; name?: unknown };
++        const result = data as { ok?: unknown; name?: unknown; min_order_kr?: unknown };
+         if (result.ok === true && typeof result.name === "string" && result.name.trim()) {
+           setCafeName(result.name.trim());
++          setMinKr(minOrder(result.min_order_kr));
+         }
+       })
+       .catch(() => undefined);
+@@ -94,6 +96,7 @@ function TPage() {
+           lang={lang}
+           platform={platform}
+           cafeName={cafeName}
++          minKr={minKr}
+           appLinks={appLinks}
+           walletTest={walletTest}
+           inApp={inApp}

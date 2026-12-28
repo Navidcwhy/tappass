@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Clock, Copy as CopyIcon, Gift, Loader2, Sparkles } from "lucide-react";
+import { Check, Clock, Copy as CopyIcon, Gift, Loader2, ReceiptText, Sparkles } from "lucide-react";
 import wordmarkDark from "../../assets/brand/tappass-wordmark-dark-bg.svg";
 import googleWalletSv from "../../assets/wallet/google-wallet-sv.svg";
 import googleWalletEn from "../../assets/wallet/google-wallet-en.svg";
@@ -12,6 +12,8 @@ import {
   clockText,
   crossedReward,
   formatCode,
+  formatKr,
+  minOrder,
   nextReward,
   readyOptions,
   tone,
@@ -92,6 +94,7 @@ const SV = {
   retry: "Försök igen",
   of: "av",
   next: (o: RewardOption) => `Nästa: ${o.text} vid ${o.at}`,
+  minOrder: (kr: string) => `Köp för minst ${kr} ger en stämpel`,
   stores: (n: number) => `Gäller på ${n} ställen`,
   bonus: "Dubbelstämpel aktiv",
   ready: "Belöning klar",
@@ -198,6 +201,7 @@ const EN: Copy = {
   retry: "Try again",
   of: "of",
   next: (o: RewardOption) => `Next: ${o.text} at ${o.at}`,
+  minOrder: (kr: string) => `Spend at least ${kr} to get a stamp`,
   stores: (n: number) => `Valid at ${n} places`,
   bonus: "Double stamp active",
   ready: "Reward ready",
@@ -331,6 +335,8 @@ function CardFace({ card, copy, fresh = 0 }: { card: WebCard; copy: Copy; fresh?
   const nxt = nextReward(card);
   const meta = card.stores && card.stores.length > 1 ? copy.stores(card.stores.length) : card.area;
   const bonus = card.bonusUntil && new Date(card.bonusUntil).getTime() > Date.now();
+  const collecting = !card.pending && card.stamps < card.needed;
+  const min = minOrder(card.minOrder);
   return (
     <section
       className="rounded-[28px] p-5 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.6)]"
@@ -366,6 +372,12 @@ function CardFace({ card, copy, fresh = 0 }: { card: WebCard; copy: Copy; fresh?
       {!card.pending && nxt && card.stamps < card.needed ? (
         <p className="mt-4 text-sm" style={{ color: t.muted }}>
           {copy.next(nxt)}
+        </p>
+      ) : null}
+      {collecting && min ? (
+        <p className="mt-2 flex items-center gap-2 text-sm" style={{ color: t.muted }}>
+          <ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {copy.minOrder(formatKr(min))}
         </p>
       ) : null}
     </section>
@@ -1250,6 +1262,7 @@ export function TapFlow(props: {
   lang: Lang;
   platform: Platform;
   cafeName: string | null;
+  minKr?: number | null; // minsta ordervärde, visas innan kunden tar stämpeln
   appLinks: ReactNode;
   walletTest: boolean;
   inApp: boolean;
@@ -1344,6 +1357,12 @@ export function TapFlow(props: {
                 ? copy.startWallet
                 : copy.startBody}
         </p>
+        {props.minKr ? (
+          <p className="mt-4 flex items-center gap-2 text-base text-[var(--canvas)]/80">
+            <ReceiptText className="h-5 w-5 shrink-0 text-[var(--lime)]" aria-hidden="true" />
+            {copy.minOrder(formatKr(props.minKr))}
+          </p>
+        ) : null}
         {moveOver ? (
           <CopyLink
             copy={copy}

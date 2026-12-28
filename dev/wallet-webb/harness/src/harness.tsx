@@ -14,6 +14,7 @@ const jernet = (stamps: number, extra: Partial<WebCard> = {}): WebCard => ({
   slug: "jernet", name: "Brasserie Jernet", area: "Lidingö", ink: "#8E3B24", needed: 9,
   reward: "En efterrätt och 15 % rabatt på mat och alkoholfria drycker", rewardShort: "Gratis efterrätt + 15 % rabatt",
   tiers: [{ at: 3, text: "10 % på maten" }, { at: 5, text: "Gratis efterrätt" }], website: null, logoVersion: 0,
+  minOrder: q.get("min") ? Number(q.get("min")) : null,
   stamps, pending: false, pendingTier: null, pendingReward: null, code: null, bonusUntil: null, rewardsRedeemed: 0, savedKr: 0, stores: null,
   ...extra,
 });
@@ -68,6 +69,6 @@ createRoot(document.getElementById("root")!).render(
           return m === "ok" ? { ok: true, code: String(log.length).repeat(32).slice(0, 32), cards: [{ slug: "jernet", name: "Brasserie Jernet", stamps: 4, needed: 9, pending: false }, { slug: "x", name: "Café Blåklint", stamps: 10, needed: 10, pending: true }] } : { ok: false, error: m }; }} />
     ) : scenario === "card" || scenario === "nocard" || scenario === "code-redeemed"
       ? <CardFlow api={api} slug="jernet" lang={lang} platform={platform} walletTest={walletTest} inApp={inApp} />
-      : <TapFlow api={api} token="jernet-ab12cd34" lang={lang} platform={platform} cafeName="Brasserie Jernet" appLinks={appLinks} walletTest={walletTest} inApp={inApp} />}
+      : <TapFlow api={api} token="jernet-ab12cd34" lang={lang} platform={platform} cafeName="Brasserie Jernet" minKr={q.get("min") ? Number(q.get("min")) : null} appLinks={appLinks} walletTest={walletTest} inApp={inApp} />}
   </WebShell>,
 );

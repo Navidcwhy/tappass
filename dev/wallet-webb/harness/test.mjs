@@ -210,7 +210,7 @@ await p.close();
 p = await open("s=first&p=ios&a=1&af=1");
 await p.getByRole("button", A).click();
 await p.waitForTimeout(400);
-check("Apple-fel visas", await p.getByText("Det gick inte att hämta kortet till Apple Plånbok just nu.").isVisible());
+check("Apple-fel visas", await p.getByText("Det gick inte att hämta kortet till Apple Wallet just nu.").isVisible());
 await p.close();
 p = await open("s=first&p=android&a=1");
 check("Android: ingen Apple-knapp", (await p.getByRole("button", A).count()) === 0 && (await p.getByText(CREDIT).count()) === 0);
@@ -246,6 +246,23 @@ p = await open("s=network");
 check("nätfel visas", await p.getByRole("heading", { name: "Något gick fel" }).isVisible());
 check("försök igen finns", await p.getByRole("button", { name: "Försök igen" }).isVisible());
 await p.close();
+
+// 11. Minsta ordervärde (v24): butikens regel visas, men stämpeln fungerar som förut
+{
+  const N = "\u00a0", T = (kr) => `Köp för minst ${kr}${N}kr ger en stämpel`;
+  p = await open("s=start&p=android&min=120"); check("startsidan visar regeln före stämpeln", await p.getByText(T("120")).isVisible());
+  await p.screenshot({ path: "shots/min-start.png" });
+  await p.getByRole("button", { name: "Nej tack, bara stämpeln" }).click(); await p.waitForTimeout(500);
+  check("stämpeln ges och kortet visar regeln", await p.getByText("+1 stämpel").isVisible() && await p.getByText(T("120")).isVisible() && (await log(p)).some((x) => x.endsWith("true")));
+  await p.screenshot({ path: "shots/min-kort.png" }); await p.close();
+  p = await open("s=first&min=1250"); check("tusental", await p.getByText(T(`1${N}250`)).isVisible()); await p.close();
+  p = await open("s=full&min=120"); check("fullt kort: ingen regel", (await p.getByText("Köp för minst").count()) === 0); await p.close();
+  p = await open("s=pending&min=120"); check("sparad belöning: ingen regel", (await p.getByText("Köp för minst").count()) === 0); await p.close();
+  p = await open("s=start&p=android"); check("ställe utan regel: inget på startsidan", (await p.getByText("Köp för minst").count()) === 0);
+  await p.getByRole("button", { name: "Nej tack, bara stämpeln" }).click(); await p.waitForTimeout(400); check("…och inget på kortet", (await p.getByText("Köp för minst").count()) === 0); await p.close();
+  for (const bad of ["0", "-5", "12.5", "20000"]) { p = await open("s=first&min=" + bad); check(`ogiltigt värde ${bad} visas aldrig`, (await p.getByText("Köp för minst").count()) === 0); await p.close(); }
+  p = await open("s=start&p=ios&min=120&lang=en"); check("engelska", await p.getByText(`Spend at least 120${N}kr to get a stamp`).isVisible()); await p.close();
+}
 
 await browser.close();
 check("inga JS-fel", errors.length === 0, errors.join(" | "));
