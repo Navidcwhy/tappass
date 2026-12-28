@@ -321,7 +321,7 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
   - **Källorna i butiksfilmen**, som också står i bild. Ingen av dem gäller svenska caféer, så skriv aldrig att de gör det.
     - Mer än 8 av 10 nya gäster kommer aldrig tillbaka: Bloom Intelligence, 2026, nästan en miljon nya restauranggäster. Företaget säljer marknadsföring för återkommande gäster.
     - Nästan 30 % högre kundvärde på fem år med ett enkelt belöningsprogram: Marketing Science 40(3), 2021, över 5 500 kunder hos en frisörkedja.
-- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är 29–34 s långa MP4-filer med röst och musik, utom cafefilmen (53 s), frisörfilmen (51 s), restaurangfilmen (49 s), bagerifilmen (50 s) och blomsterfilmen (55 s). Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
+- **Sex branschfilmer sedan 2026-12-28** (Navids önskemål): frisör, naglar, café, bageri, blommor och restaurang. De är MP4-filer på 49–55 s med röst och musik (naglar 53 s, café 53 s, frisör 51 s, restaurang 49 s, bageri 50 s och blommor 55 s). Källkoden till scenerna ligger på grenen `verktyg/branschfilmer`.
   - Alla har samma upplägg: ett scenario, problemet, hur stället får gästen att komma tillbaka, en siffra med källa och till sist "Vill du veta mer?". TapPass nämns först i slutet.
   - Kommentarsordet är olika per bransch, så att det syns var ett svar kommer ifrån: KLIPP, NAGLAR, KAFFE, BULLE, BUKETT och TISDAG (restaurang, tidigare LUNCH).
   - Filmerna får bara visa sådant appen gör. Når en gäst en mindre belöning väljer hen att ta den eller samla vidare. Skriv aldrig att gästen får båda på samma kort.
@@ -332,7 +332,16 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
       - Beloppet per besök ändrades inte, och tiden mellan besöken (i snitt 50 dagar) blev 2–3 dagar kortare.
       - Nästan var fjärde av dem som annars hade slutat komma stannade kvar (23 % lägre bortfall). Det stod för omkring 80 % av ökningen.
       - Forskarna tror att det beror på känslan av att vara medlem, men de testade inte det. Studien gäller en enda kedja och ett rabattprogram, inte stämpelkort.
-    - Naglar: Boulevard, 2023, mer än hälften av nya salongskunder kommer inte tillbaka. Boulevard säljer bokningssystem i USA.
+    - Naglar: två källor.
+      - William B. Bean, läkare: "Nail Growth: Thirty-five Years of Observation", Archives of Internal Medicine 140, 73–76, 1980.
+        - Från november 1941 filade han den första i varje månad ett tvärstreck på sin vänstra tumnagel, intill nagelbandet. Han glömde det bara två gånger.
+        - Nageln växte 0,123 mm om dagen när han var 32 år och 0,095 mm när han var 67. Därför säger filmen "ungefär en millimeter var tionde dag".
+        - "Två millimeter" efter tre veckor är vår uträkning, och 1941–1976 är 35 år räknat från starten. Inget av det är hans egna ord.
+      - Boulevard, "2023 Salon Industry Client Retention Report": 45 % av de nya kunderna kommer tillbaka. Av dem som kommer en andra gång bokar 70 % en tredje, och av dem 79 % en fjärde.
+        - Det gäller salonger i allmänhet, inte bara naglar: över 4 miljoner kunder och 11 miljoner bokningar från januari 2022 till mars 2023. Boulevard säljer bokningssystem.
+        - Siffrorna visar ett samband. Skriv aldrig att en present vid andra besöket får sju av tio att komma tillbaka.
+        - Pressmeddelandet säger också att 39 % av förstagångsbesöken leder till ett tredje. Det går inte ihop med 45 % och 70 %, som ger 32 %. Skriv därför aldrig hur många av hundra som kommer en tredje gång.
+        - Rapporten nämner inget land, men den talar om salonger "across the nation" och Boulevard ligger i Los Angeles.
     - Café: Kivetz, Urminsky och Zheng, Journal of Marketing Research, februari 2006 (ett café på ett amerikanskt universitet). 108 gäster lottades mellan ett kort med 10 tomma rutor (15,6 dagar i snitt) och ett med 12 rutor där 2 var stämplade (12,7 dagar). I omkring 10 000 kaffeköp på samma café blev tiden mellan köpen omkring 20 % kortare nära gratiskoppen.
     - Bageri: två källor.
       - Liber Albus (Vita boken), Londons samling av stadens lagar från 1419, i Rileys översättning från 1861.
@@ -357,7 +366,7 @@ Projekt `291764fb-25d9-4dbc-9667-de7b172ded18` ("TapPass: The Smart Stamp"); pan
       - Sedan fick de veta att deras 55 sparade poäng var värda olika mycket: 2 dollar per 10 poäng på tisdagen, 1 dollar på onsdagen och inget på torsdagen. Då blev det tisdag 75 %, onsdag 4,3 % och torsdag 20,7 %. Priserna på menyn var desamma.
       - Bokningarna var påhittade, och nästan tre av fyra svarande var 18–24 år. Forskaren skriver själv att 75 % inte visar hur gäster faktiskt gör. Skriv därför alltid "låtsas" eller "tänkta bokningar".
       - Filmen visar appens Lugna timmar (dubbla stämplar på tider som butiken väljer).
-  - **Cafefilmen gjordes om samma dag** på Navids önskemål: berättelserna ska bygga mer på fakta, och han ville se en ny design. Den berättar om experimentet ovan och visar ett cafébord i 3D i stället för tecknade figurer. Han gillade den typen. Frisörfilmen, restaurangfilmen, bagerifilmen och blomsterfilmen gjordes om på samma sätt samma dag. Bara naglar är kvar i den gamla stilen; fråga om den ska göras om. Koden som bordsfilmerna delar ligger i `dev/branschfilmer/bord`.
+  - **Cafefilmen gjordes om samma dag** på Navids önskemål: berättelserna ska bygga mer på fakta, och han ville se en ny design. Den berättar om experimentet ovan och visar ett cafébord i 3D i stället för tecknade figurer. Han gillade den typen. De andra fem gjordes om på samma sätt samma dag, nagelfilmen sist, så alla sex har nu samma stil. Koden som bordsfilmerna delar ligger i `dev/branschfilmer/bord`.
   - **Så ska manusen byggas** (Navids önskemål 2026-12-28, efter första versionen av cafefilmen):
     - Börja med det mest oväntade i första meningen. Ingen uppvärmning: han tappade intresset under de första 3–5 sekunderna.
     - Öppna och stäng loopar. Varje mening svarar på något och får tittaren att undra över nästa. Exempel: "Alla fick inte samma kort." "Eller hur?" "Fel." "Men varför?"
