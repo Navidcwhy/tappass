@@ -8,7 +8,7 @@ import { ensurePublic, keyPair, publicKeyFingerprint, settings } from "./keys.ts
 import * as g from "./google.ts";
 import { avatarPng, markPng, stampsPng } from "./draw.ts";
 import { fromB64url, storeCertificate } from "./apple.ts";
-import { BadInput, handleApp, handleSync, handleWeb } from "./web.ts";
+import { BadInput, handleApp, handleSync, handleWeb, openAfter } from "./web.ts";
 import { appleConfig, push } from "./applepass.ts";
 import { handleApple } from "./appleweb.ts";
 
@@ -26,6 +26,11 @@ function serviceKey(): string {
 const sb = createClient(SUPABASE_URL, serviceKey(), { auth: { persistSession: false, autoRefreshToken: false } });
 
 const apple = () => appleConfig(sb);
+
+// Supabase håller funktionen vid liv tills arbetet är klart, fast svaret redan har gått
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+const later = typeof EdgeRuntime !== "undefined" && typeof EdgeRuntime.waitUntil === "function"
+  ? (p: Promise<unknown>) => EdgeRuntime.waitUntil(p) : undefined;
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data, null, 2), {
@@ -57,10 +62,10 @@ Deno.serve(async (req) => {
       if (!body || typeof body !== "object" || Array.isArray(body)) return json({ ok: false, error: "bad_json" }, 400);
       try {
         const deps = {
-          sb, base: BASE, google: () => g.config(sb), apple, push,
+          sb, base: BASE, google: () => g.config(sb), apple, push, later,
           live: async () => {
             const s = await settings(sb);
-            return { google: s.google_wallet_live === "1", apple: s.apple_wallet_live === "1" };
+            return { google: s.google_wallet_live === "1", apple: s.apple_wallet_live === "1", open: openAfter(s.google_wallet_open) };
           },
         };
         const out = path === "/sync" ? await handleSync(deps, body)
