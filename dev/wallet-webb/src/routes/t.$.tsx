@@ -10,7 +10,14 @@ import {
   sunQuery,
 } from "../lib/store-links";
 import { AppLinks, TapFlow, WebShell, type Lang } from "../components/webcard/WebCard";
-import { inAppBrowser, minOrder, platformOf, walletTestFlag, type Platform } from "../lib/webcard";
+import {
+  inAppBrowser,
+  minOrder,
+  platformOf,
+  replaceAddress,
+  walletTestFlag,
+  type Platform,
+} from "../lib/webcard";
 import { webApi } from "../lib/webcard-api";
 
 // Kunden har läst en TapPass-stämpel utan appen (Android utan appen, iPhone utan appen,
@@ -34,6 +41,9 @@ export const Route = createFileRoute("/t/$")({
   }),
   component: TPage,
 });
+
+// Efter stämpeln visar adressen kortet, så att en omladdad flik inte stämplar igen
+const onTapped = (slug: string) => replaceAddress(`/kort/${slug}`);
 
 function TPage() {
   const { _splat } = Route.useParams();
@@ -100,6 +110,7 @@ function TPage() {
           appLinks={appLinks}
           walletTest={walletTest}
           inApp={inApp}
+          onTapped={onTapped}
         />
       ) : (
         <div className="flex flex-1 items-center justify-center" role="status">

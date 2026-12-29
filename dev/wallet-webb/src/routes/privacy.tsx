@@ -36,7 +36,7 @@ function PrivacyPageEn() {
       lang="en"
       title="Privacy Policy for TapPass"
       backLabel="Back to home"
-      updatedLine={<>Last updated: 24 December 2026.</>}
+      updatedLine={<>Last updated: 29 December 2026.</>}
     >
       <p>
         This privacy policy describes how Folde.AI AB ("we", "us") processes personal
@@ -98,6 +98,10 @@ function PrivacyPageEn() {
           <li>
             Move to the app: if you move your stamps from the web to the app, we link the
             browser's ID and your Wallet cards to the app's ID, so that they all show the same stamps.
+          </li>
+          <li>
+            Open the card: when you open the link on your Wallet card, we link the browser's ID to
+            that card. If the browser has stamps of its own, we first ask whether to combine the cards.
           </li>
         </ul>
         <p>

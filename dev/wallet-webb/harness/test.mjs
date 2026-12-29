@@ -148,7 +148,7 @@ await p.close();
 p = await open("s=start&p=ios&a=1");
 await p.getByRole("button", { name: "Lägg till i Apple Plånbok" }).click();
 await p.waitForTimeout(700);
-check("iPhone: stämpel och kortet direkt", (await hash(p)) === "#pass" && (await log(p)).join() === "tap jernet-ab12cd34 false,tap jernet-ab12cd34 true,apple jernet", (await log(p)).join());
+check("iPhone: stämpel och kortet direkt", (await hash(p)) === "#pass" && (await log(p)).filter((x) => !x.startsWith("tapped")).join() === "tap jernet-ab12cd34 false,tap jernet-ab12cd34 true,apple jernet", (await log(p)).filter((x) => !x.startsWith("tapped")).join());
 check("iPhone: knappen går att trycka på igen", await p.getByRole("button", { name: "Lägg till i Apple Plånbok" }).isEnabled());
 await p.close();
 
@@ -262,6 +262,94 @@ await p.close();
   await p.getByRole("button", { name: "Nej tack, bara stämpeln" }).click(); await p.waitForTimeout(400); check("…och inget på kortet", (await p.getByText("Köp för minst").count()) === 0); await p.close();
   for (const bad of ["0", "-5", "12.5", "20000"]) { p = await open("s=first&min=" + bad); check(`ogiltigt värde ${bad} visas aldrig`, (await p.getByText("Köp för minst").count()) === 0); await p.close(); }
   p = await open("s=start&p=ios&min=120&lang=en"); check("engelska", await p.getByText(`Spend at least 120${N}kr to get a stamp`).isVisible()); await p.close();
+}
+
+// ── Kortet finns redan i Wallet (v25) ───────────────────────────────────
+{
+  const URL_ = "https://pay.google.com/gp/v/save/eyJhbGciOiJSUzI1NiJ9.eyJ0eXAiOiJzYXZldG93YWxsZXQifQ.c2ln";
+  const INTENT = URL_.replace("https://", "intent://") + "#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end";
+  // Webbläsaren berättar vilka appar sidan försöker öppna
+  const watch = async (hash, wait = 500, reload = false) => {
+    const p = await ctx.newPage(); p.on("pageerror", (e) => errors.push(e.message));
+    const cdp = await ctx.newCDPSession(p); await cdp.send("Page.enable"); const gone = []; const t0 = Date.now();
+    cdp.on("Page.frameRequestedNavigation", (e) => { if (!e.url.startsWith(base)) gone.push({ url: e.url, ms: Date.now() - t0 }); });
+    await p.goto(base + "#" + hash); if (reload) { await p.waitForTimeout(300); gone.length = 0; await p.reload(); }
+    await p.waitForTimeout(wait); return { p, gone };
+  };
+  const OPEN = { name: "Öppna i Google Wallet" }, APPBOX = "Vill du samla i appen?";
+  let { p, gone } = await watch("s=again&iw=saved");
+  check("sparat kort: stämpeln syns först", await p.getByText("+1 stämpel").isVisible() && await p.getByText("Öppnar Google Wallet …").isVisible() && gone.length === 0);
+  check("…utan Lägg till och utan apprutan", (await p.getByRole("button", G).count()) === 0 && (await p.getByText(APPBOX).count()) === 0);
+  check("…och en knapp om telefonen säger nej", (await p.getByRole("link", OPEN).getAttribute("href")) === URL_);
+  await p.screenshot({ path: "shots/wallet-oppnar.png" });
+  await p.waitForTimeout(1500);
+  check("Google Wallet öppnas av sig självt efter ungefär 1,6 s", gone.length === 1 && gone[0].url === INTENT && gone[0].ms > 1500 && gone[0].ms < 2600, JSON.stringify(gone));
+  await p.waitForTimeout(2800);
+  check("sidan ligger kvar och Wallet öppnas inte igen", gone.length === 1 && await p.getByText("Kortet i Google Wallet är uppdaterat.").isVisible() && await p.getByText("+1 stämpel").isVisible());
+  await p.screenshot({ path: "shots/wallet-kvar.png" });
+  check("adressen byts efter stämpeln", (await log(p)).filter((x) => x === "tapped jernet").length === 1 && (await log(p)).filter((x) => x.startsWith("wallet ")).join() === "wallet jernet google", JSON.stringify(await log(p)));
+  await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await p.waitForTimeout(400);
+  check("tillbaka från Wallet: läget hämtas igen, inget öppnas", (await log(p)).filter((x) => x.startsWith("wallet ")).length === 2 && gone.length === 1 && await p.getByRole("link", OPEN).isVisible());
+  await p.close();
+  ({ p, gone } = await watch("s=again&iw=saved&sl=1200", 400));
+  check("medan servern uppdaterar kortet", await p.getByText("Uppdaterar kortet i Google Wallet …").isVisible() && await p.getByText("+1 stämpel").isVisible() && (await p.getByRole("button", G).count()) === 0);
+  await p.waitForTimeout(1700); check("…väntan räknas in i de 1,6 sekunderna", gone.length === 1 && gone[0].ms < 2600, JSON.stringify(gone.map((x) => x.ms))); await p.close();
+  for (const [namn, hash, wait, text] of [
+    ["servern hann inte uppdatera kortet", "s=again&iw=stale", 2600, "Kortet i Google Wallet uppdateras strax."],
+    ["avstängt på servern", "s=again&iw=saved&o=0", 2600, "Kortet i Google Wallet är uppdaterat."],
+    ["samma dag igen", "s=daily&iw=saved", 2600, "Du har redan fått dagens stämpel här"],
+    ["klar belöning", "s=tier&iw=saved", 2600, "Lös in nu"],
+    ["i Snapchat", "s=again&iw=saved&in=1", 2600, "Kortet i Google Wallet är uppdaterat."],
+    ["på datorn", "s=again&iw=saved&p=other", 2600, "Kortet i Google Wallet är uppdaterat."]]) {
+    ({ p, gone } = await watch(hash, wait));
+    check(namn + ": Wallet öppnas inte av sig självt", gone.length === 0 && await p.getByText(text).first().isVisible() && await p.getByRole("link", OPEN).isVisible(), JSON.stringify(gone)); await p.close();
+  }
+  ({ p, gone } = await watch("s=again&iw=saved&o=0&w=1", 2800)); check("testläget öppnar även när det är avstängt", gone.length === 1); await p.close();
+  ({ p, gone } = await watch("s=again&iw=saved&o=700", 1500)); check("servern bestämmer tiden", gone.length === 1 && gone[0].ms < 1400, JSON.stringify(gone.map((x) => x.ms))); await p.close();
+  ({ p, gone } = await watch("s=again&iw=saved", 2600, true)); check("omladdad sida öppnar inte Wallet", gone.length === 0 && await p.getByRole("link", OPEN).isVisible()); await p.close();
+  for (const iw of ["unsaved", "fail"]) {
+    ({ p, gone } = await watch("s=again&iw=" + iw, 2300));
+    check((iw === "fail" ? "servern svarar inte" : "kortet är inte sparat") + ": Lägg till och apprutan som förut", gone.length === 0 && await p.getByRole("button", G).isVisible() && await p.getByText(APPBOX).isVisible() && (await p.getByRole("link", OPEN).count()) === 0); await p.close();
+  }
+  // Kunden sparar kortet och kommer tillbaka
+  ({ p, gone } = await watch("s=first"));
+  await p.getByRole("button", G).click(); await p.waitForTimeout(400); await p.evaluate(() => { window.__iw = "saved"; document.dispatchEvent(new Event("visibilitychange")); }); await p.waitForTimeout(400);
+  check("nysparat kort: knappen blir Öppna, inget öppnas igen", await p.getByRole("link", OPEN).isVisible() && (await p.getByRole("button", G).count()) === 0 && gone.length === 0, JSON.stringify(gone)); await p.close();
+  ({ p } = await watch("s=first")); await p.getByRole("button", G).click(); await p.waitForTimeout(300);
+  const låst = await p.getByRole("button", G).isDisabled(); await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await p.waitForTimeout(300);
+  check("tillbaka utan att ha sparat: knappen går att trycka på igen", låst && await p.getByRole("button", G).isEnabled()); await p.close();
+
+  // iPhone
+  ({ p, gone } = await watch("s=again&p=ios&a=1&iw=saved", 2300));
+  check("iPhone med kortet: bara kvittensen", await p.getByText("+1 stämpel").isVisible() && await p.getByText("Kortet i Apple Wallet uppdateras av sig självt.").isVisible() && (await badge(p).count()) === 0 && (await p.getByText(APPBOX).count()) === 0 && gone.length === 0 && (await log(p)).includes("wallet jernet apple"));
+  await p.screenshot({ path: "shots/wallet-iphone.png" }); await p.close();
+  ({ p } = await watch("s=again&p=ios&a=1&iw=saved&sl=900", 400)); check("iPhone: medan servern svarar", await p.getByText("Uppdaterar kortet i Apple Wallet …").isVisible() && (await badge(p).count()) === 0); await p.close();
+  ({ p } = await watch("s=again&p=ios&a=1&iw=unsaved")); check("iPhone utan kortet: Apples märke", await badge(p).isVisible() && await p.getByText(APPBOX).isVisible()); await p.close();
+  ({ p } = await watch("s=again&p=ios&a=1&iw=saved&in=1")); check("iPhone i Snapchat med kortet: ingen kopiera-länk", (await p.getByRole("button", { name: "Kopiera länken" }).count()) === 0 && await p.getByText("Kortet i Apple Wallet uppdateras av sig självt.").isVisible()); await p.close();
+  ({ p } = await watch("s=again&iw=saved&lang=en")); check("engelska", await p.getByRole("link", { name: "Open in Google Wallet" }).isVisible() && await p.getByText("Opening Google Wallet …").isVisible()); await p.close();
+  ({ p } = await watch("s=card&iw=saved", 2300)); check("/kort: Öppna i Google Wallet, apprutan kvar", await p.getByRole("link", OPEN).isVisible() && await p.getByText(APPBOX).isVisible()); await p.close();
+  for (const s of ["unknown", "network", "start"]) { ({ p } = await watch("s=" + s)); check(`${s}: adressen byts inte`, !(await log(p)).some((x) => x.startsWith("tapped"))); await p.close(); }
+
+  // Startsidan: har du redan kortet?
+  ({ p } = await watch("s=start&p=android"));
+  check("startsidan frågar om kortet redan finns", await p.getByText("Har du redan kortet i Google Wallet?").isVisible() && !(await p.getByText("bläddra ned och tryck på Öppna kortet").isVisible()));
+  await p.getByText("Har du redan kortet i Google Wallet?").click(); check("…och säger hur", await p.getByText("bläddra ned och tryck på Öppna kortet").isVisible() && (await log(p)).length === 1);
+  await p.screenshot({ path: "shots/start-har-kort.png", fullPage: true }); await p.close();
+  ({ p } = await watch("s=start&p=ios")); await p.getByText("Har du redan kortet i Apple Wallet?").click(); check("iPhone: hur", await p.getByText("tryck på ··· och sedan på Öppna kortet").isVisible()); await p.close();
+  for (const h of ["p=other", "p=ios&in=1"]) { ({ p } = await watch("s=start&" + h)); check(h + ": ingen fråga", (await p.getByText(/Har du redan kortet/).count()) === 0); await p.close(); }
+
+  // Länken på Wallet-kortet
+  ({ p } = await watch("s=link&lm=direct", 700)); check("länken: kopplas direkt", (await log(p)).join() === "link null,done jernet true false", JSON.stringify(await log(p))); await p.close();
+  ({ p } = await watch("s=link&lm=ask", 700));
+  check("webbläsaren har egna stämplar: frågan", await p.getByRole("heading", { name: "Slå ihop dina kort?" }).isVisible() && await p.getByText("1 av 9").isVisible() && await p.getByText("10 av 10 · sparad belöning").isVisible() && (await log(p)).join() === "link null");
+  await p.screenshot({ path: "shots/sla-ihop.png", fullPage: true });
+  await p.getByRole("button", { name: "Slå ihop korten" }).click(); await p.waitForTimeout(400); check("ja", (await log(p)).join() === "link null,link true,done jernet true true"); await p.close();
+  ({ p } = await watch("s=link&lm=ask", 700)); await p.getByRole("button", { name: "Visa bara kortet i Wallet" }).click(); await p.waitForTimeout(400); check("nej", (await log(p)).join() === "link null,link false,done jernet true false"); await p.close();
+  ({ p } = await watch("s=link&lm=gone", 700)); check("ogiltig länk", await p.getByRole("heading", { name: "Länken fungerar inte längre" }).isVisible() && (await p.getByRole("button").count()) === 0); await p.close();
+  ({ p } = await watch("s=link&lm=network", 700)); await p.evaluate(() => { window.__lm = "direct"; }); await p.getByRole("button", { name: "Försök igen" }).click(); await p.waitForTimeout(400); check("nätfel: försök igen", (await log(p)).at(-1) === "done jernet true false"); await p.close();
+  ({ p } = await watch("s=card&note=linked")); check("efter kopplingen", await p.getByText("Kortet är kopplat till den här webbläsaren").isVisible() && await p.getByText("för att få dagens stämpel").isVisible()); await p.close();
+  ({ p } = await watch("s=card&note=merged")); check("efter hopslagningen", await p.getByText("Korten är hopslagna").isVisible()); await p.close();
+  ({ p } = await watch("s=card")); check("annars inget meddelande", (await p.getByText(/Kortet är kopplat|hopslagna/).count()) === 0); await p.close();
 }
 
 await browser.close();

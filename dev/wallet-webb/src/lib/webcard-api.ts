@@ -6,8 +6,9 @@ import {
   webRedeem,
   webSave,
   webTap,
+  webWallet,
 } from "./wallet.functions";
-import type { WebApi, WebState } from "./webcard";
+import type { InWallet, WebApi, WebState } from "./webcard";
 
 // Serverfunktionerna som WebApi (sidorna i components/webcard tar emot ett WebApi)
 export const webApi: WebApi = {
@@ -20,4 +21,5 @@ export const webApi: WebApi = {
     webGoogle({ data: { slug } }) as Promise<{ ok: boolean; saveUrl?: string; error?: string }>,
   apple: (slug) =>
     webApple({ data: { slug } }) as Promise<{ ok: boolean; passUrl?: string; error?: string }>,
+  wallet: (slug, kind) => webWallet({ data: { slug, kind } }) as Promise<InWallet>,
 };

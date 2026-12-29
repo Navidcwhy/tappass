@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { MoveCard, MoveState, WebState } from "./webcard";
+import type { InWallet, LinkState, MoveCard, MoveState, WebState } from "./webcard";
 
 // Stämpelkortet på webben, i Google Wallet och i Apple Wallet. Kunden känns igen på ett slumpat webb-id i en
 // kaka (tp_web, httpOnly) – aldrig namn, e-post eller telefon. Kakan går bara till tappass.se;
@@ -20,6 +20,10 @@ type Answer = WebState & {
   slug?: string;
   code?: string;
   cards?: MoveCard[];
+  merged?: boolean;
+  saved?: boolean;
+  synced?: boolean;
+  url?: string;
 };
 const EMPTY = { google: false, apple: false };
 
@@ -80,7 +84,11 @@ const state = (a: Answer): WebState => ({
   ...(a.result ? { result: a.result } : {}),
   card: a.card,
   wallet: a.wallet,
-  live: { google: a.live?.google === true, apple: a.live?.apple === true },
+  live: {
+    google: a.live?.google === true,
+    apple: a.live?.apple === true,
+    open: typeof a.live?.open === "number" ? a.live.open : 0,
+  },
   app: a.app === true,
 });
 
@@ -171,6 +179,23 @@ export const webApple = createServerFn({ method: "POST" })
     return { ok: false, error: out.error ?? "network" };
   });
 
+// Finns kortet redan i telefonens Wallet? Servern svarar när kortet där är uppdaterat (högst fem sekunder).
+export const webWallet = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ slug, kind: z.enum(["google", "apple"]) }).parse(input))
+  .handler(async ({ data }): Promise<InWallet> => {
+    const device = (await cookies()).read();
+    if (!device) return { ok: false, saved: false, synced: false };
+    const out = await call("/web/wallet", { device, slug: data.slug, platform: data.kind });
+    return {
+      ok: out.ok === true,
+      saved: out.saved === true,
+      synced: out.synced === true,
+      ...(typeof out.url === "string" && out.url.startsWith("https://pay.google.com/gp/v/save/")
+        ? { url: out.url }
+        : {}),
+    };
+  });
+
 // Flytta till appen: en engångskod (30 min) som appen löser in när kunden bekräftat där
 export const webMove = createServerFn({ method: "POST" }).handler(async (): Promise<MoveState> => {
   const device = (await cookies()).read();
@@ -181,23 +206,37 @@ export const webMove = createServerFn({ method: "POST" }).handler(async (): Prom
   return { ok: false, error: out.error ?? "network" };
 });
 
-// Länken "Öppna kortet" på Wallet-kortet: kopplar den här webbläsaren till kortet igen
+// Länken "Öppna kortet" på Wallet-kortet: kopplar den här webbläsaren till kortet igen. Har webbläsaren
+// egna stämplar svarar servern other_card, och kunden väljer om korten ska slås ihop (merge).
 export const webBind = createServerFn({ method: "POST" })
   .inputValidator((input) =>
     z
       .object({
         serial: z.string().regex(/^[a-f0-9]{32}$/i),
         k: z.string().regex(/^[a-f0-9]{64}$/i),
+        merge: z.boolean().nullish(),
       })
       .parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data }): Promise<LinkState> => {
+    const jar = await cookies();
+    const before = jar.read();
     const out = await call("/web/bind", {
       serial: data.serial.toLowerCase(),
       k: data.k.toLowerCase(),
+      device: before,
+      merge: data.merge ?? null,
     });
+    const slug = String(out.slug ?? "");
+    if (out.error === "other_card")
+      return {
+        ok: false,
+        error: "other_card",
+        slug,
+        cards: Array.isArray(out.cards) ? out.cards : [],
+      };
     if (out.ok !== true || typeof out.device !== "string" || !DEVICE.test(out.device))
-      return { ok: false, slug: "" };
-    (await cookies()).remember(out.device);
-    return { ok: true, slug: String(out.slug ?? "") };
+      return { ok: false, error: out.error ?? "not_found" };
+    jar.remember(out.device);
+    return { ok: true, slug, linked: out.device !== before, merged: out.merged === true };
   });

@@ -1,0 +1,22 @@
+{
+  "name": "wallet-spike",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.16",
+    "@peculiar/x509": "^1.14.3",
+    "@supabase/supabase-js": "^2.120.0",
+    "asn1js": "^3.1.0",
+    "deno": "^2.9.9",
+    "fflate": "^0.8.4",
+    "passmint": "^0.8.0",
+    "pkijs": "^3.4.3"
+  }
+}

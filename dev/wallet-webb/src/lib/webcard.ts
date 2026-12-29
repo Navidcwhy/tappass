@@ -53,8 +53,21 @@ export type WebState = {
   result?: TapResult | null;
   card: WebCard | null;
   wallet: { google: boolean; apple: boolean }; // kunden har ett Wallet-kort
-  live?: { google: boolean; apple?: boolean }; // knapparna visas för alla
+  live?: { google: boolean; apple?: boolean; open?: number }; // knapparna visas för alla; open: ms innan Google Wallet öppnas av sig självt (0 = aldrig)
   app?: boolean; // kunden samlar i appen (stämplarna är flyttade)
+};
+
+// Finns kortet redan i telefonens Wallet? synced: Wallet-kortet visar samma antal som sidan.
+export type InWallet = { ok: boolean; saved: boolean; synced: boolean; url?: string };
+
+// Länken "Öppna kortet" på Wallet-kortet (tappass.se/w/…). other_card: webbläsaren har egna stämplar.
+export type LinkState = {
+  ok: boolean;
+  slug?: string;
+  linked?: boolean; // webbläsaren visade inte det här kortet förut
+  merged?: boolean;
+  error?: string;
+  cards?: MoveCard[];
 };
 
 // Flytta till appen (tappass.se/flytta): engångskoden och korten som följer med
@@ -77,6 +90,7 @@ export type WebApi = {
   redeem: (slug: string, token: string, tier: number | null) => Promise<WebState>;
   google: (slug: string) => Promise<{ ok: boolean; saveUrl?: string; error?: string }>;
   apple: (slug: string) => Promise<{ ok: boolean; passUrl?: string; error?: string }>;
+  wallet: (slug: string, kind: WalletKind) => Promise<InWallet>;
 };
 
 export const NETWORK: WebState = {
@@ -267,3 +281,42 @@ export function walletTestFlag(): boolean {
     return false;
   }
 }
+
+// Öppnar kortet i Google Wallet utan att kunden trycker. Som intent-länk stannar sidan kvar om telefonen
+// säger nej; en vanlig https-länk hade då visat Googles webbsida.
+export const intentUrl = (url: string) =>
+  `intent://${url.replace(/^https:\/\//, "")}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
+
+// Sidan öppnades av stämpeln eller en länk, inte genom omladdning eller bakåtknappen
+export function freshVisit(): boolean {
+  try {
+    const nav = performance.getEntriesByType("navigation")[0] as
+      PerformanceNavigationTiming | undefined;
+    return !nav || nav.type === "navigate";
+  } catch {
+    return true;
+  }
+}
+
+// Byter adressen utan att ladda om. /t/<stämpel> stämplar varje gång sidan öppnas, så en gammal flik som
+// laddades om nästa dag gav en stämpel utan besök. Routern byter ut history.replaceState på objektet,
+// därför används webbläsarens egen.
+export function replaceAddress(path: string) {
+  try {
+    History.prototype.replaceState.call(window.history, window.history.state, "", path);
+  } catch {
+    /* adressen får stå kvar */
+  }
+}
+
+// Meddelandet på /kort/… efter att webbläsaren kopplats till kortet
+export type CardNote = "linked" | "merged";
+let cardNote: CardNote | null = null;
+export const setCardNote = (note: CardNote | null) => {
+  cardNote = note;
+};
+export const takeCardNote = () => {
+  const note = cardNote;
+  cardNote = null;
+  return note;
+};

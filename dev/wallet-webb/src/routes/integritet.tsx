@@ -37,7 +37,7 @@ function IntegritetPage() {
       lang="sv"
       title="Integritetspolicy för TapPass"
       backLabel="Tillbaka till startsidan"
-      updatedLine={<>Senast uppdaterad: 24 december 2026.</>}
+      updatedLine={<>Senast uppdaterad: 29 december 2026.</>}
     >
       <LegalSection title="1. Personuppgiftsansvarig">
         <p>
@@ -93,6 +93,10 @@ function IntegritetPage() {
           <li>
             Flytta till appen: om du flyttar stämplarna från webben till appen kopplar vi ihop
             webbläsarens id och dina Wallet-kort med appens id, så att alla visar samma stämplar.
+          </li>
+          <li>
+            Öppna kortet: när du öppnar länken på ditt Wallet-kort kopplar vi webbläsarens id till
+            kortet. Har webbläsaren egna stämplar frågar vi först om korten ska slås ihop.
           </li>
         </ul>
         <p>

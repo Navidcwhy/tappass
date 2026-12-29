@@ -1,9 +1,10 @@
 import { createRoot } from "react-dom/client";
 import "./styles.css";
+import { LinkFlow } from "./app/components/webcard/LinkCard";
 import { MoveFlow } from "./app/components/webcard/MoveToApp";
 import { moveUrl } from "./app/lib/store-links";
 import { AppLinks, CardFlow, TapFlow, WebShell } from "./app/components/webcard/WebCard";
-import type { WebApi, WebCard, WebState } from "./app/lib/webcard";
+import { setCardNote, type LinkState, type WebApi, type WebCard, type WebState } from "./app/lib/webcard";
 
 const q = new URLSearchParams(location.hash.slice(1));
 const inApp = q.get("in") === "1";
@@ -18,7 +19,10 @@ const jernet = (stamps: number, extra: Partial<WebCard> = {}): WebCard => ({
   stamps, pending: false, pendingTier: null, pendingReward: null, code: null, bonusUntil: null, rewardsRedeemed: 0, savedKr: 0, stores: null,
   ...extra,
 });
-const st = (card: WebCard | null, result: WebState["result"] = null, google = false): WebState => ({ card, result, wallet: { google, apple: false }, live: { google: liveGoogle, apple: liveApple }, app: inAppUser });
+const st = (card: WebCard | null, result: WebState["result"] = null, google = false): WebState => ({ card, result, wallet: { google, apple: false }, live: { google: liveGoogle, apple: liveApple, open: Number(q.get("o") ?? 1600) }, app: inAppUser });
+// iw = svaret på "finns kortet i telefonens Wallet?": saved | unsaved | stale | fail, sl = svarstid i ms
+const inWallet = q.get("iw") ?? "unsaved", slow = Number(q.get("sl") ?? 0);
+const JWT = "eyJhbGciOiJSUzI1NiJ9.eyJ0eXAiOiJzYXZldG93YWxsZXQifQ.c2ln";
 
 const scenario = new URLSearchParams(location.hash.slice(1)).get("s") ?? "start";
 const liveGoogle = new URLSearchParams(location.hash.slice(1)).get("l") !== "0";
@@ -34,6 +38,7 @@ const api: WebApi = {
     switch (scenario) {
       case "start": return start ? st(q.get("tier1") ? jernet(3) : jernet(1), { ok: true, stamps: 1, stamps_added: 1, complete: false }) : { ...st(null), needsStart: true };
       case "first": return st(jernet(1), { ok: true, stamps: 1, stamps_added: 1, complete: false });
+      case "again": { const s = st(jernet(2), { ok: true, stamps: 2, stamps_added: 1, complete: false }, true); return { ...s, wallet: { google: platform !== "ios", apple: platform === "ios" } }; }
       case "tier": card = jernet(3); return st(card, { ok: true, stamps: 3, stamps_added: 1, complete: false }, true);
       case "full": case "wrongtag": card = jernet(9); return st(card, { ok: true, stamps: 9, stamps_added: 1, complete: true, carry_over: 0 }, true);
       case "double": return st(jernet(6, { bonusUntil: null }), { ok: true, stamps: 6, stamps_added: 2, bonus_applied: true }, true);
@@ -58,7 +63,17 @@ const api: WebApi = {
     return st(card, { ok: true, reward: at === 3 ? "10 % på maten" : at === 5 ? "Gratis efterrätt" : "Gratis efterrätt + 15 % rabatt", carry_over: carry, stamps: carry }, true); },
   async google(slug) { log.push(`google ${slug}`); return { ok: true, saveUrl: "#saved" }; },
   async apple(slug) { log.push(`apple ${slug}`); return appleFail ? { ok: false } : { ok: true, passUrl: inApp ? `https://x.supabase.co/functions/v1/wallet/apple/pass/${"a".repeat(32)}?k=${"b".repeat(64)}` : "#pass" }; },
+  async wallet(slug, kind) { log.push(`wallet ${slug} ${kind}`); await new Promise((r) => setTimeout(r, slow));
+    const w = (window as any).__iw ?? inWallet;
+    if (w === "fail") throw new Error("nät");
+    return w === "unsaved" ? { ok: true, saved: false, synced: false } : { ok: true, saved: true, synced: w !== "stale", ...(kind === "google" ? { url: "https://pay.google.com/gp/v/save/" + JWT } : {}) }; },
 };
+const linkMode = q.get("lm") ?? "direct";
+const link = async (merge: boolean | null): Promise<LinkState> => { log.push(`link ${merge}`); const m = (window as any).__lm ?? linkMode; await new Promise((r) => setTimeout(r, 150));
+  if (m === "network") throw new Error("nät"); if (m === "gone") return { ok: false, error: "not_found" };
+  if (m === "ask" && merge === null) return { ok: false, error: "other_card", slug: "jernet", cards: [{ slug: "jernet", name: "Brasserie Jernet", stamps: 1, needed: 9, pending: false }, { slug: "x", name: "Café Blåklint", stamps: 10, needed: 10, pending: true }] };
+  return { ok: true, slug: "jernet", linked: true, merged: merge === true }; };
+if (q.get("note")) setCardNote(q.get("note") as "linked" | "merged");
 if (scenario === "card" || scenario === "nocard" || scenario === "code-redeemed") card = jernet(9);
 const appLinks = <AppLinks lang={lang} platform={platform} storeUrl="#store" openUrl={platform === "other" ? null : "#open"} />;
 createRoot(document.getElementById("root")!).render(
@@ -67,8 +82,10 @@ createRoot(document.getElementById("root")!).render(
       <MoveFlow lang={lang} platform={platform} storeUrl="#store" openUrl={(c) => "#" + moveUrl(c, platform === "android")}
         start={async () => { log.push("move"); const m = (window as any).__move ?? q.get("m") ?? "ok"; if (m === "network") throw new Error("nät");
           return m === "ok" ? { ok: true, code: String(log.length).repeat(32).slice(0, 32), cards: [{ slug: "jernet", name: "Brasserie Jernet", stamps: 4, needed: 9, pending: false }, { slug: "x", name: "Café Blåklint", stamps: 10, needed: 10, pending: true }] } : { ok: false, error: m }; }} />
+    ) : scenario === "link" ? (
+      <LinkFlow lang={lang} link={link} onDone={(s) => log.push(`done ${s.slug} ${s.linked} ${s.merged}`)} />
     ) : scenario === "card" || scenario === "nocard" || scenario === "code-redeemed"
       ? <CardFlow api={api} slug="jernet" lang={lang} platform={platform} walletTest={walletTest} inApp={inApp} />
-      : <TapFlow api={api} token="jernet-ab12cd34" lang={lang} platform={platform} cafeName="Brasserie Jernet" minKr={q.get("min") ? Number(q.get("min")) : null} appLinks={appLinks} walletTest={walletTest} inApp={inApp} />}
+      : <TapFlow api={api} token="jernet-ab12cd34" lang={lang} platform={platform} cafeName="Brasserie Jernet" minKr={q.get("min") ? Number(q.get("min")) : null} appLinks={appLinks} walletTest={walletTest} inApp={inApp} onTapped={(slug) => log.push(`tapped ${slug}`)} />}
   </WebShell>,
 );

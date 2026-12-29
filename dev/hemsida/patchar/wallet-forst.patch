@@ -1,0 +1,1012 @@
+diff -ruN a/src/components/webcard/LinkCard.tsx b/src/components/webcard/LinkCard.tsx
+--- a/src/components/webcard/LinkCard.tsx	1970-01-01 01:00:00.000000000 +0100
++++ b/src/components/webcard/LinkCard.tsx	2026-12-29 21:54:33.132968901 +0100
+@@ -0,0 +1,148 @@
++import { useCallback, useEffect, useRef, useState } from "react";
++import { Loader2 } from "lucide-react";
++import { type Lang } from "./WebCard";
++import type { LinkState, MoveCard } from "../../lib/webcard";
++
++// tappass.se/w/<kort>: länken "Öppna kortet" på Wallet-kortet. Webbläsaren kopplas till kortet direkt. Har den
++// egna stämplar (kakan har rensats och kunden har börjat om, eller appen är avinstallerad) väljer kunden om
++// korten ska slås ihop. Frågan ställs alltid, eftersom länken kan komma från någon annan.
++const SV = {
++  title: "Slå ihop dina kort?",
++  body: "Den här webbläsaren har egna stämplar som inte finns på kortet i Wallet:",
++  of: (c: MoveCard) => `${c.stamps} av ${c.needed}`,
++  saved: "sparad belöning",
++  rule: "Slår du ihop dem hamnar allt på kortet i Wallet. Stämplar från samma dag hos samma ställe räknas en gång.",
++  own: "Gör det bara om kortet i Wallet är ditt.",
++  yes: "Slå ihop korten",
++  no: "Visa bara kortet i Wallet",
++  lose: "Då försvinner stämplarna ovan från den här webbläsaren.",
++  failedTitle: "Länken fungerar inte längre",
++  failedBody: "Håll telefonen mot TapPass-stämpeln i kassan för att öppna ditt kort.",
++  networkTitle: "Något gick fel",
++  networkBody: "Kontrollera uppkopplingen och försök igen.",
++  retry: "Försök igen",
++};
++const EN: typeof SV = {
++  title: "Combine your cards?",
++  body: "This browser has stamps of its own that aren't on the card in Wallet:",
++  of: (c) => `${c.stamps} of ${c.needed}`,
++  saved: "saved reward",
++  rule: "If you combine them, everything ends up on the card in Wallet. Stamps from the same day at the same place count once.",
++  own: "Only do this if the card in Wallet is yours.",
++  yes: "Combine the cards",
++  no: "Just show the card in Wallet",
++  lose: "The stamps above then disappear from this browser.",
++  failedTitle: "This link no longer works",
++  failedBody: "Hold your phone to the TapPass stamp at the counter to open your card.",
++  networkTitle: "Something went wrong",
++  networkBody: "Check your connection and try again.",
++  retry: "Try again",
++};
++const COPY: Record<Lang, typeof SV> = { sv: SV, en: EN };
++
++const PRIMARY =
++  "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-[var(--lime)] px-5 py-3 text-center text-lg font-semibold text-[var(--primary-foreground)] transition hover:bg-[var(--lime-glow)] disabled:opacity-60";
++const OUTLINE =
++  "inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-white/15 px-5 py-3 text-center font-semibold text-[var(--canvas)] transition hover:border-[var(--lime)] disabled:opacity-60";
++
++export function LinkFlow(props: {
++  link: (merge: boolean | null) => Promise<LinkState>;
++  lang: Lang;
++  onDone: (state: LinkState & { slug: string }) => void;
++}) {
++  const { link, onDone } = props;
++  const copy = COPY[props.lang];
++  const [state, setState] = useState<LinkState | null>(null);
++  const [busy, setBusy] = useState(false);
++  const started = useRef(false);
++
++  const run = useCallback(
++    async (merge: boolean | null) => {
++      setBusy(true);
++      const s = await link(merge).catch((): LinkState => ({ ok: false, error: "network" }));
++      if (s.ok && s.slug) {
++        onDone({ ...s, slug: s.slug });
++        return;
++      }
++      setBusy(false);
++      setState(s);
++    },
++    [link, onDone],
++  );
++  useEffect(() => {
++    if (started.current) return;
++    started.current = true;
++    void run(null);
++  }, [run]);
++
++  if (!state)
++    return (
++      <div className="flex flex-1 items-center justify-center" role="status">
++        <Loader2 className="h-10 w-10 animate-spin text-[var(--lime)]" aria-hidden="true" />
++      </div>
++    );
++  if (state.error !== "other_card") {
++    const network = state.error === "network";
++    return (
++      <div className="flex flex-1 flex-col justify-center" role="alert">
++        <h1 className="text-4xl font-semibold leading-tight">
++          {network ? copy.networkTitle : copy.failedTitle}
++        </h1>
++        <p className="mt-4 text-lg text-[var(--canvas)]/75">
++          {network ? copy.networkBody : copy.failedBody}
++        </p>
++        {network ? (
++          <button
++            type="button"
++            className={PRIMARY + " mt-8"}
++            disabled={busy}
++            onClick={() => void run(null)}
++          >
++            {copy.retry}
++          </button>
++        ) : null}
++      </div>
++    );
++  }
++  return (
++    <div className="flex flex-1 flex-col justify-center">
++      <h1 className="text-4xl font-semibold leading-tight">{copy.title}</h1>
++      <p className="mt-4 text-lg leading-relaxed text-[var(--canvas)]/75">{copy.body}</p>
++      <ul className="mt-5 grid gap-2">
++        {(state.cards ?? []).map((c) => (
++          <li
++            key={c.slug}
++            className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[var(--espresso-mid)] px-4 py-3"
++          >
++            <span className="font-semibold">{c.name}</span>
++            <span className="shrink-0 text-sm text-[var(--canvas)]/70">
++              {copy.of(c)}
++              {c.pending ? ` · ${copy.saved}` : ""}
++            </span>
++          </li>
++        ))}
++      </ul>
++      <p className="mt-5 text-base leading-relaxed text-[var(--canvas)]/75">
++        {copy.rule} {copy.own}
++      </p>
++      <button
++        type="button"
++        className={PRIMARY + " mt-8"}
++        disabled={busy}
++        onClick={() => void run(true)}
++      >
++        {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
++        {copy.yes}
++      </button>
++      <button
++        type="button"
++        className={OUTLINE + " mt-3"}
++        disabled={busy}
++        onClick={() => void run(false)}
++      >
++        {copy.no}
++      </button>
++      <p className="mt-2 text-center text-sm text-[var(--canvas)]/65">{copy.lose}</p>
++    </div>
++  );
++}
+diff -ruN a/src/components/webcard/WebCard.tsx b/src/components/webcard/WebCard.tsx
+--- a/src/components/webcard/WebCard.tsx	2026-12-29 21:37:24.330347036 +0100
++++ b/src/components/webcard/WebCard.tsx	2026-12-29 21:54:33.132941721 +0100
+@@ -13,14 +13,19 @@
+   crossedReward,
+   formatCode,
+   formatKr,
++  freshVisit,
++  intentUrl,
+   minOrder,
+   nextReward,
+   readyOptions,
++  takeCardNote,
+   tone,
+   walletFor,
++  type InWallet,
+   type Platform,
+   type RewardOption,
+   type TapResult,
++  type WalletKind,
+   type WebApi,
+   type WebCard,
+   type WebState,
+@@ -127,7 +132,20 @@
+     expected ? `Fel stämpel – använd ${expected}-stämpeln.` : "Fel stämpel.",
+   redeemFailed: "Det gick inte att lösa in just nu. Försök igen eller visa sifferkoden.",
+   chooseFirst: "Välj vilken belöning du vill lösa in.",
+-  walletAdded: "Kortet i din Google Wallet uppdateras av sig självt.",
++  openGoogle: "Öppna i Google Wallet",
++  googleChecking: "Uppdaterar kortet i Google Wallet …",
++  googleUpdated: "Kortet i Google Wallet är uppdaterat.",
++  googleSoon: "Kortet i Google Wallet uppdateras strax.",
++  appleChecking: "Uppdaterar kortet i Apple Wallet …",
++  haveCard: (wallet: string) => `Har du redan kortet i ${wallet}?`,
++  haveCardGoogle:
++    "Öppna kortet i Google Wallet, bläddra ned och tryck på Öppna kortet. Håll sedan telefonen mot stämpeln igen, så hamnar stämpeln på samma kort.",
++  haveCardApple:
++    "Öppna kortet i Apple Wallet, tryck på ··· och sedan på Öppna kortet. Håll sedan telefonen mot stämpeln igen, så hamnar stämpeln på samma kort.",
++  linked: "Kortet är kopplat till den här webbläsaren",
++  linkedSub: "Håll telefonen mot stämpeln i kassan för att få dagens stämpel.",
++  merged: "Korten är hopslagna",
++  mergedSub: "Stämplarna finns nu på kortet i Wallet och här.",
+   walletAdd: "Spara kortet – det uppdateras av sig självt när du stämplar.",
+   walletFailed: "Det gick inte att spara kortet i Google Wallet just nu.",
+   walletAlt: "Lägg till i Google Wallet",
+@@ -234,7 +252,20 @@
+     expected ? `Wrong stamp – use the ${expected} stamp.` : "Wrong stamp.",
+   redeemFailed: "Couldn't redeem right now. Try again or show the number code.",
+   chooseFirst: "Choose which reward to redeem.",
+-  walletAdded: "The card in your Google Wallet updates by itself.",
++  openGoogle: "Open in Google Wallet",
++  googleChecking: "Updating the card in Google Wallet …",
++  googleUpdated: "The card in Google Wallet is up to date.",
++  googleSoon: "The card in Google Wallet will update shortly.",
++  appleChecking: "Updating the card in Apple Wallet …",
++  haveCard: (wallet: string) => `Already have the card in ${wallet}?`,
++  haveCardGoogle:
++    "Open the card in Google Wallet, scroll down and tap Open the card. Then hold your phone to the stamp again, and the stamp ends up on the same card.",
++  haveCardApple:
++    "Open the card in Apple Wallet, tap ··· and then Open the card. Then hold your phone to the stamp again, and the stamp ends up on the same card.",
++  linked: "The card is linked to this browser",
++  linkedSub: "Hold your phone to the stamp at the counter to get today's stamp.",
++  merged: "Your cards are combined",
++  mergedSub: "The stamps are now on the card in Wallet and here.",
+   walletAdd: "Save the card – it updates by itself when you collect stamps.",
+   walletFailed: "Couldn't save the card to Google Wallet right now.",
+   walletAlt: "Add to Google Wallet",
+@@ -441,6 +472,10 @@
+     default:
+       return null;
+   }
++  return <InfoBox icon={icon} title={title} sub={sub} />;
++}
++
++function InfoBox({ icon, title, sub }: { icon: ReactNode; title: string; sub: string }) {
+   return (
+     <div
+       className="mb-5 flex items-start gap-3 rounded-2xl border border-white/10 bg-[var(--espresso-mid)] p-4"
+@@ -846,6 +881,7 @@
+         if (!l) throw new Error("no_link");
+         return new Blob([l], { type: "text/plain" });
+       });
++      blob.catch(() => undefined); // felet visas nedan
+       await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+       setPhase("copied");
+       return;
+@@ -893,16 +929,91 @@
+   );
+ }
+ 
++// Kortet finns redan i telefonens Wallet?
++//   none      kunden har inget Wallet-kort här
++//   checking  servern uppdaterar kortet och svarar strax
++//   saved     det finns i telefonen (synced: med samma antal som sidan)
++type WalletStatus =
++  { is: "none" } | { is: "checking" } | { is: "saved"; synced: boolean; url: string | null };
++
++function useWalletStatus(api: WebApi, slug: string, kind: WalletKind | null): WalletStatus {
++  const [answer, setAnswer] = useState<InWallet | null>(null);
++  const [visit, setVisit] = useState(0);
++  // Kunden kan ha sparat kortet och kommit tillbaka till sidan
++  useEffect(() => {
++    const onShow = () => {
++      if (document.visibilityState === "visible") setVisit((n) => n + 1);
++    };
++    document.addEventListener("visibilitychange", onShow);
++    return () => document.removeEventListener("visibilitychange", onShow);
++  }, []);
++  useEffect(() => {
++    if (!kind) return;
++    let active = true;
++    void api
++      .wallet(slug, kind)
++      .catch((): InWallet => ({ ok: false, saved: false, synced: false }))
++      .then((r) => {
++        // Tappad uppkoppling när kunden kommer tillbaka: behåll det som visas
++        if (active) setAnswer((old) => (!r.ok && old ? old : r));
++      });
++    return () => {
++      active = false;
++    };
++  }, [api, slug, kind, visit]);
++  if (!kind) return { is: "none" };
++  if (!answer) return { is: "checking" };
++  return answer.saved
++    ? { is: "saved", synced: answer.synced, url: answer.url ?? null }
++    : { is: "none" };
++}
++
++// Kortet finns redan i Google Wallet: sidan är bara en kvittens. Wallet öppnas av sig självt (auto) när
++// kortet där visar rätt antal. Säger telefonen nej finns knappen.
++function GoogleWalletOpen({
++  copy,
++  url,
++  synced,
++  auto,
++  openAt,
++}: {
++  copy: Copy;
++  url: string | null;
++  synced: boolean;
++  auto: boolean;
++  openAt: number;
++}) {
++  const [opening, setOpening] = useState(auto);
++  const [delay] = useState(() => Math.max(300, openAt - Date.now())); // stämpeln ska hinna synas
++  useAuto(auto, delay, async () => {
++    if (url && document.visibilityState === "visible") {
++      window.location.href = intentUrl(url);
++      await new Promise((done) => window.setTimeout(done, 2500));
++    }
++    setOpening(false);
++  });
++  return (
++    <div className="mt-6">
++      {url ? (
++        <a href={url} className={PRIMARY}>
++          {copy.openGoogle}
++        </a>
++      ) : null}
++      <p className="mt-2 text-center text-sm text-[var(--canvas)]/65" aria-live="polite">
++        {opening ? copy.openingGoogle : synced ? copy.googleUpdated : copy.googleSoon}
++      </p>
++    </div>
++  );
++}
++
+ function GoogleWalletButton({
+   lang,
+   copy,
+-  added,
+   auto,
+   onAdd,
+ }: {
+   lang: Lang;
+   copy: Copy;
+-  added: boolean;
+   auto: boolean;
+   onAdd: () => Promise<boolean>;
+ }) {
+@@ -919,13 +1030,17 @@
+   };
+   // Stämpeln hinner synas innan Google öppnas
+   useAuto(auto, 900, add);
+-  // Tillbaka från Google: sidan kan komma ur webbläsarens minne med knappen låst
++  // Tillbaka från Google: sidan ligger kvar, eller kommer ur webbläsarens minne, med knappen låst
+   useEffect(() => {
+-    const onShow = (e: PageTransitionEvent) => {
+-      if (e.persisted) setBusy(false);
++    const unlock = () => {
++      if (document.visibilityState === "visible") setBusy(false);
++    };
++    window.addEventListener("pageshow", unlock);
++    document.addEventListener("visibilitychange", unlock);
++    return () => {
++      window.removeEventListener("pageshow", unlock);
++      document.removeEventListener("visibilitychange", unlock);
+     };
+-    window.addEventListener("pageshow", onShow);
+-    return () => window.removeEventListener("pageshow", onShow);
+   }, []);
+   return (
+     <div className="mt-6">
+@@ -942,13 +1057,7 @@
+         className="mt-2 text-center text-sm text-[var(--canvas)]/65"
+         role={failed ? "alert" : undefined}
+       >
+-        {failed
+-          ? copy.walletFailed
+-          : busy
+-            ? copy.openingGoogle
+-            : added
+-              ? copy.walletAdded
+-              : copy.walletAdd}
++        {failed ? copy.walletFailed : busy ? copy.openingGoogle : copy.walletAdd}
+       </p>
+     </div>
+   );
+@@ -957,13 +1066,11 @@
+ function AppleWalletButton({
+   lang,
+   copy,
+-  added,
+   auto,
+   onAdd,
+ }: {
+   lang: Lang;
+   copy: Copy;
+-  added: boolean;
+   auto: boolean;
+   onAdd: () => Promise<boolean>;
+ }) {
+@@ -994,13 +1101,7 @@
+         className="mt-2 text-center text-sm text-[var(--canvas)]/65"
+         role={failed ? "alert" : undefined}
+       >
+-        {failed
+-          ? copy.appleFailed
+-          : busy
+-            ? copy.openingApple
+-            : added
+-              ? copy.appleAdded
+-              : copy.walletAdd}
++        {failed ? copy.appleFailed : busy ? copy.openingApple : copy.walletAdd}
+       </p>
+       <AppleCredit />
+     </div>
+@@ -1032,6 +1133,7 @@
+   walletTest: boolean;
+   inApp: boolean;
+   autoWallet?: boolean; // kunden valde Wallet på startsidan
++  autoOpen?: boolean; // sidan öppnades nyss av stämpeln: Google Wallet får öppnas av sig självt
+ }) {
+   const { api, state, setState, token, walletTest } = props;
+   const copy = COPY[props.lang];
+@@ -1042,6 +1144,8 @@
+   const [done, setDone] = useState<Done | null>(null);
+   const [code, setCode] = useState<{ code: string; title: string; smaller: boolean } | null>(null);
+   const [hidden, setHidden] = useState(false);
++  const [made, setMade] = useState(false); // Wallet-kortet skapades på den här sidan
++  const [shownAt] = useState(() => Date.now());
+   const cancelling = useRef(false);
+ 
+   const errorText = (r: TapResult | null | undefined) =>
+@@ -1138,6 +1242,7 @@
+       .catch(() => ({ ok: false }) as { ok: boolean; saveUrl?: string });
+     if (r.ok && r.saveUrl) {
+       window.location.href = r.saveUrl;
++      setMade(true);
+       return true;
+     }
+     return false;
+@@ -1167,7 +1272,21 @@
+   const googleOn = props.platform !== "ios" && (!!state.live?.google || walletTest);
+   const appleOn = props.platform === "ios" && (!!state.live?.apple || walletTest);
+   // En klar belöning visas först: då öppnas inte Wallet av sig självt
+-  const auto = !!props.autoWallet && readyOptions(card).length === 0;
++  const reward = readyOptions(card).length > 0;
++  const auto = !!props.autoWallet && !reward;
++  // Finns kortet redan i Wallet ska sidan bara vara en kvittens på stämpeln
++  const kind: WalletKind | null = googleOn ? "google" : appleOn ? "apple" : null;
++  const has = kind !== null && !props.autoWallet && !!state.wallet?.[kind];
++  const wallet = useWalletStatus(api, card.slug, has || made ? kind : null);
++  const add = wallet.is === "none" || made;
++  const openMs = state.live?.open || (walletTest ? 1800 : 0); // 0 = Wallet öppnas inte av sig självt
++  const autoOpen =
++    !!props.autoOpen &&
++    props.platform === "android" &&
++    !props.inApp &&
++    !!props.event?.ok &&
++    !reward &&
++    openMs > 0;
+ 
+   return (
+     <>
+@@ -1188,25 +1307,35 @@
+           dismissLabel={crossed && !crossed.full ? copy.keepCollecting : copy.notNow}
+         />
+       ) : null}
+-      {googleOn ? (
+-        <GoogleWalletButton
+-          lang={props.lang}
+-          copy={copy}
+-          added={state.wallet?.google ?? false}
+-          auto={auto}
+-          onAdd={onAddWallet}
+-        />
++      {wallet.is === "checking" && !made ? (
++        <p
++          className="mt-6 flex min-h-20 items-center justify-center gap-2 text-sm text-[var(--canvas)]/65"
++          role="status"
++        >
++          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
++          {googleOn ? copy.googleChecking : copy.appleChecking}
++        </p>
+       ) : null}
+-      {appleOn && !props.inApp ? (
+-        <AppleWalletButton
+-          lang={props.lang}
++      {googleOn && wallet.is === "saved" ? (
++        <GoogleWalletOpen
+           copy={copy}
+-          added={state.wallet?.apple ?? false}
+-          auto={auto}
+-          onAdd={onAddApple}
++          url={wallet.url}
++          synced={wallet.synced}
++          auto={autoOpen && wallet.synced}
++          openAt={shownAt + openMs}
+         />
++      ) : googleOn && add ? (
++        <GoogleWalletButton lang={props.lang} copy={copy} auto={auto} onAdd={onAddWallet} />
+       ) : null}
+-      {appleOn && props.inApp ? (
++      {appleOn && wallet.is === "saved" ? (
++        <p className="mt-6 text-center text-sm text-[var(--canvas)]/65" role="status">
++          {copy.appleAdded}
++        </p>
++      ) : null}
++      {appleOn && add && wallet.is !== "saved" && !props.inApp ? (
++        <AppleWalletButton lang={props.lang} copy={copy} auto={auto} onAdd={onAddApple} />
++      ) : null}
++      {appleOn && add && wallet.is !== "saved" && props.inApp ? (
+         <div className="mt-6 text-center">
+           <p className="text-sm leading-relaxed text-[var(--canvas)]/75">
+             {copy.inAppCard("Safari", copy.appleName)}
+@@ -1214,22 +1343,26 @@
+           <CopyLink copy={copy} browser="Safari" getLink={getCardLink} />
+         </div>
+       ) : null}
+-      <div className="mt-8 border-t border-white/10 pt-6 text-center">
+-        {state.app ? (
+-          <p className="text-sm leading-relaxed text-[var(--canvas)]/65">{copy.inTheApp}</p>
+-        ) : (
+-          <>
+-            <p className="font-semibold">{copy.moveTitle}</p>
+-            <p className="mt-1 text-sm leading-relaxed text-[var(--canvas)]/65">{copy.moveBody}</p>
+-            <a
+-              href="/flytta"
+-              className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-white/15 px-5 py-3 font-semibold text-[var(--canvas)] transition hover:border-[var(--lime)]"
+-            >
+-              {copy.moveButton}
+-            </a>
+-          </>
+-        )}
+-      </div>
++      {props.event && wallet.is !== "none" && !made ? null : (
++        <div className="mt-8 border-t border-white/10 pt-6 text-center">
++          {state.app ? (
++            <p className="text-sm leading-relaxed text-[var(--canvas)]/65">{copy.inTheApp}</p>
++          ) : (
++            <>
++              <p className="font-semibold">{copy.moveTitle}</p>
++              <p className="mt-1 text-sm leading-relaxed text-[var(--canvas)]/65">
++                {copy.moveBody}
++              </p>
++              <a
++                href="/flytta"
++                className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-white/15 px-5 py-3 font-semibold text-[var(--canvas)] transition hover:border-[var(--lime)]"
++              >
++                {copy.moveButton}
++              </a>
++            </>
++          )}
++        </div>
++      )}
+       {confirm ? (
+         <ConfirmSheet
+           option={confirm}
+@@ -1266,9 +1399,12 @@
+   appLinks: ReactNode;
+   walletTest: boolean;
+   inApp: boolean;
++  onTapped?: (slug: string) => void; // stämpeln är tagen: adressen ska inte kunna stämpla igen
+ }) {
+   const copy = COPY[props.lang];
++  const { api, token, onTapped } = props;
+   const [autoWallet, setAutoWallet] = useState(false);
++  const [fresh] = useState(freshVisit);
+   const [phase, setPhase] = useState<"loading" | "start" | "working" | "done" | "error">("loading");
+   const [state, setState] = useState<WebState | null>(null);
+   const [event, setEvent] = useState<TapResult | null>(null);
+@@ -1277,7 +1413,7 @@
+   const run = useCallback(
+     async (start: boolean) => {
+       setPhase(start ? "working" : "loading");
+-      const s = await props.api.tap(props.token, start).catch(() => NETWORK);
++      const s = await api.tap(token, start).catch(() => NETWORK);
+       if (s.needsStart) {
+         setPhase("start");
+         return;
+@@ -1291,8 +1427,9 @@
+       setEvent(r?.error === "replay" ? null : r);
+       setState(s);
+       setPhase("done");
++      onTapped?.(s.card.slug);
+     },
+-    [props.api, props.token],
++    [api, token, onTapped],
+   );
+ 
+   // Stämpla först när sidan syns (inte vid förhandsrendering eller i en dold flik)
+@@ -1405,6 +1542,16 @@
+             {moveOver ? copy.stampHere : copy.justStamp}
+           </button>
+         ) : null}
++        {wallet && !moveOver ? (
++          <details className="mt-2 text-base text-[var(--canvas)]/80">
++            <summary className="mx-auto w-fit cursor-pointer px-3 py-2 text-center text-sm font-medium underline decoration-white/30 underline-offset-4">
++              {copy.haveCard(walletName)}
++            </summary>
++            <p className="mt-2 rounded-2xl border border-white/10 bg-[var(--espresso-mid)] p-4 leading-relaxed">
++              {wallet === "apple" ? copy.haveCardApple : copy.haveCardGoogle}
++            </p>
++          </details>
++        ) : null}
+         <p className="mt-4 text-xs leading-relaxed text-[var(--canvas)]/55">
+           {copy.cookie}{" "}
+           <a
+@@ -1436,6 +1583,7 @@
+       walletTest={props.walletTest}
+       inApp={props.inApp}
+       autoWallet={autoWallet}
++      autoOpen={fresh}
+     />
+   ) : null;
+ }
+@@ -1452,6 +1600,7 @@
+   const copy = COPY[props.lang];
+   const [state, setState] = useState<WebState | null>(null);
+   const [failed, setFailed] = useState<TapResult | null>(null);
++  const [note] = useState(takeCardNote); // nyss kopplat eller hopslaget (tappass.se/w/…)
+   const load = useCallback(async () => {
+     setFailed(null);
+     const s = await props.api.card(props.slug).catch(() => NETWORK);
+@@ -1479,16 +1628,25 @@
+     );
+   }
+   return (
+-    <CardScreen
+-      api={props.api}
+-      lang={props.lang}
+-      platform={props.platform}
+-      state={state}
+-      setState={setState}
+-      token={null}
+-      walletTest={props.walletTest}
+-      inApp={props.inApp}
+-    />
++    <>
++      {note ? (
++        <InfoBox
++          icon={<Check className="h-5 w-5" aria-hidden="true" />}
++          title={note === "merged" ? copy.merged : copy.linked}
++          sub={note === "merged" ? copy.mergedSub : copy.linkedSub}
++        />
++      ) : null}
++      <CardScreen
++        api={props.api}
++        lang={props.lang}
++        platform={props.platform}
++        state={state}
++        setState={setState}
++        token={null}
++        walletTest={props.walletTest}
++        inApp={props.inApp}
++      />
++    </>
+   );
+ }
+ 
+diff -ruN a/src/lib/wallet.functions.ts b/src/lib/wallet.functions.ts
+--- a/src/lib/wallet.functions.ts	2026-12-29 21:37:24.328835408 +0100
++++ b/src/lib/wallet.functions.ts	2026-12-29 21:54:33.132879067 +0100
+@@ -1,6 +1,6 @@
+ import { createServerFn } from "@tanstack/react-start";
+ import { z } from "zod";
+-import type { MoveCard, MoveState, WebState } from "./webcard";
++import type { InWallet, LinkState, MoveCard, MoveState, WebState } from "./webcard";
+ 
+ // Stämpelkortet på webben, i Google Wallet och i Apple Wallet. Kunden känns igen på ett slumpat webb-id i en
+ // kaka (tp_web, httpOnly) – aldrig namn, e-post eller telefon. Kakan går bara till tappass.se;
+@@ -20,6 +20,10 @@
+   slug?: string;
+   code?: string;
+   cards?: MoveCard[];
++  merged?: boolean;
++  saved?: boolean;
++  synced?: boolean;
++  url?: string;
+ };
+ const EMPTY = { google: false, apple: false };
+ 
+@@ -80,7 +84,11 @@
+   ...(a.result ? { result: a.result } : {}),
+   card: a.card,
+   wallet: a.wallet,
+-  live: { google: a.live?.google === true, apple: a.live?.apple === true },
++  live: {
++    google: a.live?.google === true,
++    apple: a.live?.apple === true,
++    open: typeof a.live?.open === "number" ? a.live.open : 0,
++  },
+   app: a.app === true,
+ });
+ 
+@@ -171,6 +179,23 @@
+     return { ok: false, error: out.error ?? "network" };
+   });
+ 
++// Finns kortet redan i telefonens Wallet? Servern svarar när kortet där är uppdaterat (högst fem sekunder).
++export const webWallet = createServerFn({ method: "POST" })
++  .inputValidator((input) => z.object({ slug, kind: z.enum(["google", "apple"]) }).parse(input))
++  .handler(async ({ data }): Promise<InWallet> => {
++    const device = (await cookies()).read();
++    if (!device) return { ok: false, saved: false, synced: false };
++    const out = await call("/web/wallet", { device, slug: data.slug, platform: data.kind });
++    return {
++      ok: out.ok === true,
++      saved: out.saved === true,
++      synced: out.synced === true,
++      ...(typeof out.url === "string" && out.url.startsWith("https://pay.google.com/gp/v/save/")
++        ? { url: out.url }
++        : {}),
++    };
++  });
++
+ // Flytta till appen: en engångskod (30 min) som appen löser in när kunden bekräftat där
+ export const webMove = createServerFn({ method: "POST" }).handler(async (): Promise<MoveState> => {
+   const device = (await cookies()).read();
+@@ -181,23 +206,37 @@
+   return { ok: false, error: out.error ?? "network" };
+ });
+ 
+-// Länken "Öppna kortet" på Wallet-kortet: kopplar den här webbläsaren till kortet igen
++// Länken "Öppna kortet" på Wallet-kortet: kopplar den här webbläsaren till kortet igen. Har webbläsaren
++// egna stämplar svarar servern other_card, och kunden väljer om korten ska slås ihop (merge).
+ export const webBind = createServerFn({ method: "POST" })
+   .inputValidator((input) =>
+     z
+       .object({
+         serial: z.string().regex(/^[a-f0-9]{32}$/i),
+         k: z.string().regex(/^[a-f0-9]{64}$/i),
++        merge: z.boolean().nullish(),
+       })
+       .parse(input),
+   )
+-  .handler(async ({ data }) => {
++  .handler(async ({ data }): Promise<LinkState> => {
++    const jar = await cookies();
++    const before = jar.read();
+     const out = await call("/web/bind", {
+       serial: data.serial.toLowerCase(),
+       k: data.k.toLowerCase(),
++      device: before,
++      merge: data.merge ?? null,
+     });
++    const slug = String(out.slug ?? "");
++    if (out.error === "other_card")
++      return {
++        ok: false,
++        error: "other_card",
++        slug,
++        cards: Array.isArray(out.cards) ? out.cards : [],
++      };
+     if (out.ok !== true || typeof out.device !== "string" || !DEVICE.test(out.device))
+-      return { ok: false, slug: "" };
+-    (await cookies()).remember(out.device);
+-    return { ok: true, slug: String(out.slug ?? "") };
++      return { ok: false, error: out.error ?? "not_found" };
++    jar.remember(out.device);
++    return { ok: true, slug, linked: out.device !== before, merged: out.merged === true };
+   });
+diff -ruN a/src/lib/webcard-api.ts b/src/lib/webcard-api.ts
+--- a/src/lib/webcard-api.ts	2026-12-29 21:37:24.409929844 +0100
++++ b/src/lib/webcard-api.ts	2026-12-29 21:54:33.132891779 +0100
+@@ -6,8 +6,9 @@
+   webRedeem,
+   webSave,
+   webTap,
++  webWallet,
+ } from "./wallet.functions";
+-import type { WebApi, WebState } from "./webcard";
++import type { InWallet, WebApi, WebState } from "./webcard";
+ 
+ // Serverfunktionerna som WebApi (sidorna i components/webcard tar emot ett WebApi)
+ export const webApi: WebApi = {
+@@ -20,4 +21,5 @@
+     webGoogle({ data: { slug } }) as Promise<{ ok: boolean; saveUrl?: string; error?: string }>,
+   apple: (slug) =>
+     webApple({ data: { slug } }) as Promise<{ ok: boolean; passUrl?: string; error?: string }>,
++  wallet: (slug, kind) => webWallet({ data: { slug, kind } }) as Promise<InWallet>,
+ };
+diff -ruN a/src/lib/webcard.ts b/src/lib/webcard.ts
+--- a/src/lib/webcard.ts	2026-12-29 21:37:24.328765086 +0100
++++ b/src/lib/webcard.ts	2026-12-29 21:54:33.132860483 +0100
+@@ -53,10 +53,23 @@
+   result?: TapResult | null;
+   card: WebCard | null;
+   wallet: { google: boolean; apple: boolean }; // kunden har ett Wallet-kort
+-  live?: { google: boolean; apple?: boolean }; // knapparna visas för alla
++  live?: { google: boolean; apple?: boolean; open?: number }; // knapparna visas för alla; open: ms innan Google Wallet öppnas av sig självt (0 = aldrig)
+   app?: boolean; // kunden samlar i appen (stämplarna är flyttade)
+ };
+ 
++// Finns kortet redan i telefonens Wallet? synced: Wallet-kortet visar samma antal som sidan.
++export type InWallet = { ok: boolean; saved: boolean; synced: boolean; url?: string };
++
++// Länken "Öppna kortet" på Wallet-kortet (tappass.se/w/…). other_card: webbläsaren har egna stämplar.
++export type LinkState = {
++  ok: boolean;
++  slug?: string;
++  linked?: boolean; // webbläsaren visade inte det här kortet förut
++  merged?: boolean;
++  error?: string;
++  cards?: MoveCard[];
++};
++
+ // Flytta till appen (tappass.se/flytta): engångskoden och korten som följer med
+ export type MoveCard = {
+   slug: string;
+@@ -77,6 +90,7 @@
+   redeem: (slug: string, token: string, tier: number | null) => Promise<WebState>;
+   google: (slug: string) => Promise<{ ok: boolean; saveUrl?: string; error?: string }>;
+   apple: (slug: string) => Promise<{ ok: boolean; passUrl?: string; error?: string }>;
++  wallet: (slug: string, kind: WalletKind) => Promise<InWallet>;
+ };
+ 
+ export const NETWORK: WebState = {
+@@ -267,3 +281,42 @@
+     return false;
+   }
+ }
++
++// Öppnar kortet i Google Wallet utan att kunden trycker. Som intent-länk stannar sidan kvar om telefonen
++// säger nej; en vanlig https-länk hade då visat Googles webbsida.
++export const intentUrl = (url: string) =>
++  `intent://${url.replace(/^https:\/\//, "")}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
++
++// Sidan öppnades av stämpeln eller en länk, inte genom omladdning eller bakåtknappen
++export function freshVisit(): boolean {
++  try {
++    const nav = performance.getEntriesByType("navigation")[0] as
++      PerformanceNavigationTiming | undefined;
++    return !nav || nav.type === "navigate";
++  } catch {
++    return true;
++  }
++}
++
++// Byter adressen utan att ladda om. /t/<stämpel> stämplar varje gång sidan öppnas, så en gammal flik som
++// laddades om nästa dag gav en stämpel utan besök. Routern byter ut history.replaceState på objektet,
++// därför används webbläsarens egen.
++export function replaceAddress(path: string) {
++  try {
++    History.prototype.replaceState.call(window.history, window.history.state, "", path);
++  } catch {
++    /* adressen får stå kvar */
++  }
++}
++
++// Meddelandet på /kort/… efter att webbläsaren kopplats till kortet
++export type CardNote = "linked" | "merged";
++let cardNote: CardNote | null = null;
++export const setCardNote = (note: CardNote | null) => {
++  cardNote = note;
++};
++export const takeCardNote = () => {
++  const note = cardNote;
++  cardNote = null;
++  return note;
++};
+diff -ruN a/src/routes/integritet.tsx b/src/routes/integritet.tsx
+--- a/src/routes/integritet.tsx	2026-12-29 21:37:24.333708155 +0100
++++ b/src/routes/integritet.tsx	2026-12-29 21:54:33.133039088 +0100
+@@ -37,7 +37,7 @@
+       lang="sv"
+       title="Integritetspolicy för TapPass"
+       backLabel="Tillbaka till startsidan"
+-      updatedLine={<>Senast uppdaterad: 24 december 2026.</>}
++      updatedLine={<>Senast uppdaterad: 29 december 2026.</>}
+     >
+       <LegalSection title="1. Personuppgiftsansvarig">
+         <p>
+@@ -94,6 +94,10 @@
+             Flytta till appen: om du flyttar stämplarna från webben till appen kopplar vi ihop
+             webbläsarens id och dina Wallet-kort med appens id, så att alla visar samma stämplar.
+           </li>
++          <li>
++            Öppna kortet: när du öppnar länken på ditt Wallet-kort kopplar vi webbläsarens id till
++            kortet. Har webbläsaren egna stämplar frågar vi först om korten ska slås ihop.
++          </li>
+         </ul>
+         <p>
+           Vi samlar INTE in namn, e-post, telefonnummer, adress, platsdata, kontakter,
+diff -ruN a/src/routes/privacy.tsx b/src/routes/privacy.tsx
+--- a/src/routes/privacy.tsx	2026-12-29 21:37:24.335198735 +0100
++++ b/src/routes/privacy.tsx	2026-12-29 21:54:33.133049995 +0100
+@@ -36,7 +36,7 @@
+       lang="en"
+       title="Privacy Policy for TapPass"
+       backLabel="Back to home"
+-      updatedLine={<>Last updated: 24 December 2026.</>}
++      updatedLine={<>Last updated: 29 December 2026.</>}
+     >
+       <p>
+         This privacy policy describes how Folde.AI AB ("we", "us") processes personal
+@@ -99,6 +99,10 @@
+             Move to the app: if you move your stamps from the web to the app, we link the
+             browser's ID and your Wallet cards to the app's ID, so that they all show the same stamps.
+           </li>
++          <li>
++            Open the card: when you open the link on your Wallet card, we link the browser's ID to
++            that card. If the browser has stamps of its own, we first ask whether to combine the cards.
++          </li>
+         </ul>
+         <p>
+           We do not collect your name, email address, location information, or purchase
+diff -ruN a/src/routes/t.$.tsx b/src/routes/t.$.tsx
+--- a/src/routes/t.$.tsx	2026-12-29 21:37:24.332054970 +0100
++++ b/src/routes/t.$.tsx	2026-12-29 21:54:33.133011568 +0100
+@@ -10,7 +10,14 @@
+   sunQuery,
+ } from "../lib/store-links";
+ import { AppLinks, TapFlow, WebShell, type Lang } from "../components/webcard/WebCard";
+-import { inAppBrowser, minOrder, platformOf, walletTestFlag, type Platform } from "../lib/webcard";
++import {
++  inAppBrowser,
++  minOrder,
++  platformOf,
++  replaceAddress,
++  walletTestFlag,
++  type Platform,
++} from "../lib/webcard";
+ import { webApi } from "../lib/webcard-api";
+ 
+ // Kunden har läst en TapPass-stämpel utan appen (Android utan appen, iPhone utan appen,
+@@ -35,6 +42,9 @@
+   component: TPage,
+ });
+ 
++// Efter stämpeln visar adressen kortet, så att en omladdad flik inte stämplar igen
++const onTapped = (slug: string) => replaceAddress(`/kort/${slug}`);
++
+ function TPage() {
+   const { _splat } = Route.useParams();
+   const token = (_splat ?? "").replaceAll("/", "").toLowerCase();
+@@ -100,6 +110,7 @@
+           appLinks={appLinks}
+           walletTest={walletTest}
+           inApp={inApp}
++          onTapped={onTapped}
+         />
+       ) : (
+         <div className="flex flex-1 items-center justify-center" role="status">
+diff -ruN a/src/routes/w.$serial.tsx b/src/routes/w.$serial.tsx
+--- a/src/routes/w.$serial.tsx	2026-12-29 21:37:24.332119808 +0100
++++ b/src/routes/w.$serial.tsx	2026-12-29 21:54:33.133030710 +0100
+@@ -1,11 +1,12 @@
+ import { createFileRoute, useNavigate } from "@tanstack/react-router";
+-import { useEffect, useState } from "react";
++import { useCallback, useEffect, useState } from "react";
+ import { Loader2 } from "lucide-react";
++import { LinkFlow } from "../components/webcard/LinkCard";
+ import { WebShell, type Lang } from "../components/webcard/WebCard";
+ import { webBind } from "../lib/wallet.functions";
+-import { walletTestFlag } from "../lib/webcard";
++import { setCardNote, walletTestFlag, type LinkState } from "../lib/webcard";
+ 
+-// Länken "Öppna kortet" i Google Wallet: tappass.se/w/<kort>?k=<nyckel>. Kopplar den här
++// Länken "Öppna kortet" i Google Wallet och Apple Wallet: tappass.se/w/<kort>?k=<nyckel>. Kopplar den här
+ // webbläsaren till kortet (kakan) och visar kortet. Länken byts ut mot /kort/… direkt.
+ export const Route = createFileRoute("/w/$serial")({
+   head: () => ({
+@@ -21,43 +22,39 @@
+ function BindPage() {
+   const { serial } = Route.useParams();
+   const navigate = useNavigate();
+-  const [failed, setFailed] = useState(false);
++  const [k, setK] = useState<string | null>(null); // null tills adressen är läst
+   const [lang, setLang] = useState<Lang>("sv");
+ 
+   useEffect(() => {
+     setLang(window.localStorage.getItem("tappass.lang") === "en" ? "en" : "sv");
+     walletTestFlag(); // sparar testläget när länken flyttats från en annan webbläsare
+-    const k = new URLSearchParams(window.location.search).get("k") ?? "";
+-    if (!/^[a-f0-9]{32}$/i.test(serial) || !/^[a-f0-9]{64}$/i.test(k)) {
+-      setFailed(true);
+-      return;
+-    }
+-    webBind({ data: { serial, k } })
+-      .then((r) => {
+-        if (r.ok && r.slug)
+-          void navigate({ to: "/kort/$slug", params: { slug: r.slug }, replace: true });
+-        else setFailed(true);
+-      })
+-      .catch(() => setFailed(true));
+-  }, [serial, navigate]);
++    setK(new URLSearchParams(window.location.search).get("k") ?? "");
++  }, []);
++
++  const link = useCallback(
++    async (merge: boolean | null): Promise<LinkState> => {
++      if (!/^[a-f0-9]{32}$/i.test(serial) || !/^[a-f0-9]{64}$/i.test(k ?? ""))
++        return { ok: false, error: "not_found" };
++      return (await webBind({ data: { serial, k: k as string, merge } })) as LinkState;
++    },
++    [serial, k],
++  );
++  const onDone = useCallback(
++    (s: LinkState & { slug: string }) => {
++      setCardNote(s.merged ? "merged" : s.linked ? "linked" : null);
++      void navigate({ to: "/kort/$slug", params: { slug: s.slug }, replace: true });
++    },
++    [navigate],
++  );
+ 
+   return (
+     <WebShell lang={lang}>
+-      {failed ? (
+-        <div className="flex flex-1 flex-col justify-center" role="alert">
+-          <h1 className="text-4xl font-semibold leading-tight">
+-            {lang === "en" ? "This link no longer works" : "Länken fungerar inte längre"}
+-          </h1>
+-          <p className="mt-4 text-lg text-[var(--canvas)]/75">
+-            {lang === "en"
+-              ? "Hold your phone to the TapPass stamp at the counter to open your card."
+-              : "Håll telefonen mot TapPass-stämpeln i kassan för att öppna ditt kort."}
+-          </p>
+-        </div>
+-      ) : (
++      {k === null ? (
+         <div className="flex flex-1 items-center justify-center" role="status">
+           <Loader2 className="h-10 w-10 animate-spin text-[var(--lime)]" aria-hidden="true" />
+         </div>
++      ) : (
++        <LinkFlow link={link} lang={lang} onDone={onDone} />
+       )}
+     </WebShell>
+   );
