@@ -15,7 +15,6 @@ const AUTH = /^[a-f0-9]{64}$/;
 const LIB = /^[A-Za-z0-9._-]{1,128}$/;
 
 type Deps = { sb: SupabaseClient; base: string; apple: () => Promise<AppleCfg | null> };
-type Stored = Partial<g.PassState> & { t?: number };
 
 async function rpc<T>(sb: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args);
@@ -43,12 +42,15 @@ async function current(d: Deps, serial: string, auth: string) {
   if (s.ok === false || !s.card) return null;
   const pass = s.passes.find((p) => p.serial === serial);
   const want = g.passState(s.card, s.code);
-  let t = Number((pass?.state as Stored | null)?.t) || 0;
+  let t = Number(pass?.state?.t) || 0;
+  let say = pass?.state?.say ?? null;
   if (!g.sameState(pass?.state, want) || !t) {
     t = Date.now();
-    await rpc(d.sb, "wallet_pass_synced", { p_serial: serial, p_state: { ...want, t } });
+    const a = g.announce(pass?.state, want, 0);
+    say = a.say;
+    await rpc(d.sb, "wallet_pass_synced", { p_serial: serial, p_state: { ...want, ...a, t } });
   }
-  return { card: s.card, state: want, t };
+  return { card: s.card, state: want, t, say };
 }
 
 async function pkpassResponse(d: Deps, serial: string, auth: string, req: Request, download: boolean): Promise<Response> {
@@ -60,7 +62,7 @@ async function pkpassResponse(d: Deps, serial: string, auth: string, req: Reques
   const ims = Date.parse(req.headers.get("if-modified-since") ?? "");
   if (!download && Number.isFinite(ims) && lastMod <= ims) return empty(304, { "last-modified": new Date(lastMod).toUTCString() });
   const bytes = await buildPkpass({
-    cfg, cafe: cur.card.cafe, state: cur.state, serial, auth,
+    cfg, cafe: cur.card.cafe, state: cur.state, serial, auth, say: cur.say,
     webServiceURL: `${d.base}/apple`, openUrl: openUrl(serial, auth),
   }, cfg);
   return new Response(bytes, {

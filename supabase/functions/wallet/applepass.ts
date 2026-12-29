@@ -50,14 +50,19 @@ export type PassInput = {
   auth: string;
   webServiceURL: string;
   openUrl: string;
+  say?: "stamp" | "ready" | null;   // aviseringen när iPhonen hämtar det ändrade kortet
 };
+
+// iPhonen visar texten bara när fältets värde ändras, så den sitter på antalet stämplar, som alltid
+// ändras med en stämpel. Belöningens namn är ofta detsamma före och efter ("Kaka" vid 2 → Kaka klar).
+// Inget annat %-tecken än %@: texten är en formatsträng, och belöningar heter t.ex. "10 % på maten".
+const SAY = { stamp: "Ny stämpel: %@", ready: "Belöning klar! Du har %@ stämplar." } as const;
 
 export function passJson(p: PassInput) {
   const { cafe, state: s } = p;
   const t = tone(cafe.ink_color ?? "");
   const main = cafe.reward_text || cafe.reward_short || "Belöning";
   const rewards = [...cardTiers(cafe).map((x) => `${x.at} stämplar: ${x.text}`), `${cafe.stamps_needed} stämplar: ${main}`].join("\n");
-  const ready = s.status === "tier" || s.status === "full";
   const min = minOrder(cafe);
 
   const aux: Record<string, unknown>[] = [];
@@ -104,13 +109,11 @@ export function passJson(p: PassInput) {
     sharingProhibited: true,
     suppressStripShine: true,
     storeCard: {
-      headerFields: [{ key: "stamps", label: "STÄMPLAR", value: `${s.n} av ${s.of}`, textAlignment: "PKTextAlignmentRight" }],
-      secondaryFields: [{
-        key: "status",
-        label: s.label.toUpperCase(),
-        value: s.value,
-        ...(ready ? { changeMessage: `Belöning klar hos ${cafe.name}: %@` } : {}),
+      headerFields: [{
+        key: "stamps", label: "STÄMPLAR", value: `${s.n} av ${s.of}`, textAlignment: "PKTextAlignmentRight",
+        ...(p.say ? { changeMessage: SAY[p.say] } : {}),
       }],
+      secondaryFields: [{ key: "status", label: s.label.toUpperCase(), value: s.value }],
       auxiliaryFields: aux,
       backFields: back,
     },

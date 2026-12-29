@@ -83,10 +83,20 @@ const lang = (sv: string, en: string) => ({
 
 // ── Anrop ──────────────────────────────────────────────────────────────
 // Meddelande med avisering på telefonen (Google tillåter högst tre per kort och dygn).
-export async function notify(cfg: GoogleCfg, objectId: string, header: string, body: string) {
-  return gapi(cfg, "POST", `/loyaltyObject/${id(objectId)}/addMessage`, {
-    message: { id: `m${Date.now()}`, header, body, messageType: "TEXT_AND_NOTIFY" },
-  });
+// Den får också telefonen att hämta kortet direkt; annars kan Google Wallet visa det gamla antalet länge.
+export type Message = { header: string; body: string; en?: { header: string; body: string } };
+export async function notify(cfg: GoogleCfg, objectId: string, m: Message) {
+  const plain = { id: `m${Date.now()}`, header: m.header, body: m.body, messageType: "TEXT_AND_NOTIFY" };
+  const send = (message: unknown) => gapi(cfg, "POST", `/loyaltyObject/${id(objectId)}/addMessage`, { message });
+  if (!m.en) return send(plain);
+  const r = await send({ ...plain, localizedHeader: lang(m.header, m.en.header), localizedBody: lang(m.body, m.en.body) });
+  return r.status === 400 ? send(plain) : r;   // hellre på svenska än inte alls
+}
+
+// Kortet hos Google (hasUsers = någon har sparat det i sin Wallet)
+export async function getObject(cfg: GoogleCfg, objectId: string) {
+  const r = await gapi(cfg, "GET", `/loyaltyObject/${id(objectId)}`);
+  return r.status === 404 ? null : must(r, "object_get");
 }
 
 export async function saveUrl(cfg: GoogleCfg, objectId: string): Promise<string> {
@@ -130,7 +140,11 @@ export type PassState = {
   code: string | null;   // sparad kod (personalen kan skriva in den i panelen)
   ready: string | null;  // belöningen som är klar, t.ex. "full:9" eller "tier:5"
   min: number | null;    // minsta ordervärde (v24), så att korten skrivs om när butiken ändrar regeln
-  notified?: string | null;
+  // Bara i det sparade läget (wallet_passes.state), inte i jämförelsen sameState:
+  notified?: string | null;            // belöningen som kunden fått en avisering om
+  saved?: boolean;                     // Google: kortet är sparat i kundens Wallet (hasUsers)
+  t?: number;                          // Apple: ändringstiden i ms
+  say?: "stamp" | "ready" | null;      // Apple: aviseringen som kortet visar när iPhonen hämtar det
 };
 
 const REDEEM_HOW = "Håll telefonen mot TapPass-stämpeln i kassan och tryck Lös in. Visa sedan skärmen för personalen.";
@@ -176,6 +190,39 @@ export const sameState = (a: Partial<PassState> | null | undefined, b: PassState
   !!a && a.v === b.v && a.n === b.n && a.of === b.of && a.status === b.status &&
   a.label === b.label && a.value === b.value && (a.code ?? null) === b.code && (a.min ?? null) === b.min;
 
+// Ny avisering? En klar belöning går före en vanlig stämpel. stamped = stämplar som kunden just fick på
+// webben (0 = stämpeln togs i appen, som visar den själv, eller något annat ändrades).
+export function announce(prev: Partial<PassState> | null | undefined, want: PassState, stamped: number) {
+  const before = prev?.notified ?? null;
+  const say: "stamp" | "ready" | null = want.ready && want.ready !== before ? "ready" : stamped > 0 ? "stamp" : null;
+  // Inlöst: nästa belöning aviseras igen
+  const notified = say === "ready" ? want.ready : want.status === "collecting" ? null : before;
+  return { say, notified };
+}
+
+const LABEL_EN: Record<string, string> = { "Belöning klar": "Reward ready", "Sparad belöning": "Saved reward" };
+const labelEn = (sv: string) => LABEL_EN[sv] ?? sv.replace(/^Vid (\d+) stämplar$/, "At $1 stamps");
+
+export function readyMessage(cafe: CardRow["cafe"], s: PassState): Message {
+  return {
+    header: `Belöning klar hos ${cafe.name}`,
+    body: `${s.value}. Håll telefonen mot stämpeln i kassan och tryck Lös in.`,
+  };
+}
+// "+1 stämpel hos Brasserie Jernet" · "Du har 2 av 9. Vid 3 stämplar: 10 % på maten."
+export function stampMessage(cafe: CardRow["cafe"], s: PassState, stamped: number): Message {
+  const two = stamped === 2;
+  const value = s.value.replace(/[.!\s]+$/, "");
+  return {
+    header: `${two ? "+2 stämplar" : "+1 stämpel"} hos ${cafe.name}`,
+    body: `Du har ${s.n} av ${s.of}. ${s.label}: ${value}.`,
+    en: {
+      header: `${two ? "+2 stamps" : "+1 stamp"} at ${cafe.name}`,
+      body: `You have ${s.n} of ${s.of}. ${labelEn(s.label)}: ${value}.`,
+    },
+  };
+}
+
 export const classIdFor = (issuerId: string, cafeId: string) => `${issuerId}.card-${cafeId}`;
 export const objectIdFor = (issuerId: string, serial: string) => `${issuerId}.${serial}`;
 
@@ -192,9 +239,6 @@ export function stampsUrl(cafe: CardRow["cafe"], n: number, base: string): strin
   const t = cardTiers(cafe).map((x) => x.at).join(".") || "0";
   return `${base}/img/stamps.png?ink=${ink}&n=${n}&of=${cafe.stamps_needed}&t=${t}&w=1032&h=336&d=2`;
 }
-
-const LABEL_EN: Record<string, string> = { "Belöning klar": "Reward ready", "Sparad belöning": "Saved reward" };
-const labelEn = (sv: string) => LABEL_EN[sv] ?? sv.replace(/^Vid (\d+) stämplar$/, "At $1 stamps");
 
 export function cardClass(cafe: CardRow["cafe"], classId: string, base: string) {
   const t = tone(cafe.ink_color ?? "");
