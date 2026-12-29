@@ -57,8 +57,8 @@ supabase_migration_v21_apple_wallet.sql # v21: Wallet steg 3 – wallet_apple_de
 supabase_migration_v22_wallet_app.sql # v22: Wallet och appen hör ihop – wallet_web_ids (webbens id → kunden i appen), wallet_moves (engångskoder för flytten), wallet_move_start/cards/claim, triggers som säger till servern när ett kort ändras i appen eller panelen (pg_net), merge_users flyttar Wallet-korten (körd 2026-12-24 via apply_migration; testad i PGlite, 45 kontroller)
 supabase_migration_v23_wallet_tillval.sql # v23: Wallet som tillval i appen – wallet_app_status (öppen för appen), wallet_app_ensure (bara service_role), wallet_live (per plattform, eventuellt per ställe), wallet_pass_ensure godtar appens id (körd 2026-12-24 via apply_migration; testad i PGlite, 28 kontroller)
 supabase_migration_v24_minsta_kop.sql # v24: minsta ordervärde – cafes.min_order_kr (butikens regel, ingen spärr), merchant_get/set_min_order, tag_public_info + min_order_kr, trigger cafes_wallet som uppdaterar Wallet-korten när regeln ändras (körd 2026-12-28 i SQL Editor; testad i PGlite, 40 kontroller)
-supabase_migration_v25_hitta_kortet.sql # v25: webbläsaren hittar tillbaka till kortet i Wallet – wallet_web_link (bara service_role), slår ihop webbläsarens stämplar med kortets om kunden vill; samma dag hos samma ställe räknas en gång (testad i PGlite, 37 kontroller; INTE KÖRD ÄN 2026-12-29)
-supabase/functions/wallet/   # Edge Function "wallet" (verify_jwt av, version 8 sedan 2026-12-28; koden i repot är version 9, som inte är driftsatt än, /web/* för tappass.se, /app/* för appen, /apple/* för iPhone, /sync för databasen), se avsnittet Wallet
+supabase_migration_v25_hitta_kortet.sql # v25: webbläsaren hittar tillbaka till kortet i Wallet – wallet_web_link (bara service_role), slår ihop webbläsarens stämplar med kortets om kunden vill; samma dag hos samma ställe räknas en gång (körd 2026-12-29 via apply_migration; testad i PGlite, 37 kontroller)
+supabase/functions/wallet/   # Edge Function "wallet" (verify_jwt av, version 9 sedan 2026-12-29, /web/* för tappass.se, /app/* för appen, /apple/* för iPhone, /sync för databasen), se avsnittet Wallet
 plugins/
   withLaunchedFromHistoryFix.js # Android (native, kräver bygge): rensar gammal länk vid start från "senaste appar"
 src/
@@ -472,7 +472,7 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
   - **Flödet:** `POST /web/apple` ger `passUrl` = `/apple/pass/<serial>?k=<nyckel>`, och Safari visar kortet med Lägg till.
   - **Webbtjänsten** (`appleweb.ts`, `webServiceURL` = funktionens adress + `/apple`): registrera och avregistrera iPhone, lista ändrade kort, hämta senaste kortet (`If-Modified-Since` → 304), logg. Högst 10 iPhones per kort.
   - **Push** (`syncApple` i `web.ts`): `wallet_passes.state.t` är ändringstiden i ms. Varje ändring ger en tom push via APNs med Pass Type ID-certifikatet som klientcertifikat (`Deno.createHttpClient`). 410 och `BadDeviceToken` tar bort registreringen. Kontrollerat 2026-12-22 med en påhittad token: 400 `BadDeviceToken` visar att Apple godtar certifikatet från Supabase.
-  - **Avisering** på låsskärmen när en belöning är klar (`changeMessage`), inte vid vanliga stämplar.
+  - **Avisering** på låsskärmen när en belöning är klar (`changeMessage`), och sedan version 9 även vid varje stämpel på webben (se Wallet först).
   - Inlösen med kod i panelen ger en push sedan v22 (`/sync`).
   - **Knappen** visas bara på iPhone, när `wallet_settings.apple_wallet_live = '1'` (på sedan 2026-12-24) eller i testläge (`?wallet=test`).
   - **På för alla sedan 2026-12-24 ca 21.58** (migrationen `apple_wallet_live_on`, stäng av med `'0'`), på Navids "Ja, publicera". tappass.se: utkastet `drft_01mamwra5tefjanak5cpm3ahx4`, projektets main `0be5944`, `deploy_project` `f9938c67…`, fyra filer.
@@ -534,7 +534,10 @@ Mål: stämpelkortet i Apple Wallet och Google Wallet utan app. Kunden tappar st
     - Texterna är rättade på sv och en: appen krävs inte, kunden skickas inte till App Store, högst en stämpel per dag utan appen, och stämpeln lämnas tillbaka när avtalet upphör (Vanliga frågor sa förut emot köpvillkoren § 4).
     - Jämförelsen gäller bara TapPass mot papperskortet. Kolumnen "Zettle loyalty" är borttagen, eftersom uppgifterna inte var kontrollerade. Raden "Kräver appen för att stämpla" är också borta. Nämn ingen konkurrent utan källa.
   - Miyabis tagg skrivs om till en URL-record med slumpad kod.
-- **Wallet först (byggt 2026-12-29, INTE PUBLICERAT ÄN: v25, funktionens version 9 och Lovable-utkastet `drft_01mb1sbbnefb9vfpaqwcjtevzm`, commit `e3db16f`, nio filer):** Navids önskemål är att hemsidan inte ska behöva öppnas när kortet redan finns i Wallet.
+- **Wallet först (publicerat 2026-12-29 ca 22.35 på Navids "Publicera"):** Navids önskemål är att hemsidan inte ska behöva öppnas när kortet redan finns i Wallet.
+  - **Databasen:** v25 kördes 22.30 via `apply_migration` (`20261229213044`). Efteråt: `wallet_web_link` `3b30b968…`, stängd för alla utom service_role, övriga 139 funktioner, 85 stämplar och 21 inlösen orörda, `get_advisors` bara väntade fynd.
+  - **Funktionen version 9:** alla tio filer är lika med repots.
+  - **tappass.se:** utkastet `drft_01mb1sbbnefb9vfpaqwcjtevzm`, projektets main `e3db16f` (samma commit som testades), `deploy_project` `a6e68732…`, nio filer. Integritetspolicyn är daterad 29 december 2026.
   - **Vad som hände:** Navid avinstallerade appen och tog en stämpel hos Jernet kl. 20.54. Stämpeln hamnade på rätt kund, och Google hade "2 av 9" fyra sekunder senare. Google Wallet i telefonen visade ändå en gammal kopia ("1 av 9"), även när kortet öppnades via spara-länken. Vanliga stämplar gav ingen avisering, bara klara belöningar.
   - **Gränsen:** stämpeln är en passiv tagg med en länk, så telefonen måste öppna länken för att stämpeln ska registreras. Varken Google eller Apple har något sätt att låta en vanlig tagg öppna ett sparat kort. Lova därför aldrig att sidan inte öppnas alls; den kan bara bli en kort kvittens.
   - **Avisering vid varje stämpel på webben:** Google med `addMessage` och `TEXT_AND_NOTIFY` ("+1 stämpel hos Brasserie Jernet", "Du har 2 av 9. Vid 3 stämplar: 10 % på maten."), Apple med `changeMessage` ("Ny stämpel: 2 av 9"). En klar belöning går före. Stämplar i appen uppdaterar kortet tyst. Google tillåter tre aviseringar per kort och dygn.

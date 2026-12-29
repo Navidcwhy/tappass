@@ -151,4 +151,3 @@ Deno.serve(async (req) => {
     return json({ error: "internal", detail: String((e as Error)?.message ?? e).slice(0, 600) }, 500);
   }
 });
-
