@@ -304,6 +304,38 @@ await p.close();
     ({ p, gone } = await watch(hash, wait));
     check(namn + ": Wallet öppnas inte av sig självt", gone.length === 0 && await p.getByText(text).first().isVisible() && await p.getByRole("link", OPEN).isVisible(), JSON.stringify(gone)); await p.close();
   }
+  // Kunden har något kvar att göra på sidan, eller blir klar med den
+  const redeemNow = async (p) => { await p.getByRole("button", { name: "Lös in nu" }).click(); await p.getByRole("button", { name: "Lös in", exact: true }).click(); await p.getByRole("heading", { name: "Inlöst!" }).waitFor(); };
+  for (const [namn, s] of [["belöningen nåddes nu", "tier"], ["fullt kort", "full"], ["en äldre belöning", "waiting"]]) {
+    ({ p, gone } = await watch(`s=${s}&iw=saved`)); await redeemNow(p); await p.waitForTimeout(4600);
+    check(`inlösen (${namn}): Inlöst! står kvar, Wallet öppnas inte ovanpå`, gone.length === 0 && await p.getByRole("heading", { name: "Inlöst!" }).isVisible(), JSON.stringify(gone));
+    await p.getByRole("button", { name: "Klar" }).click(); await p.waitForTimeout(2600); check("…inte heller efter Klar", gone.length === 0, JSON.stringify(gone)); await p.close();
+  }
+  ({ p, gone } = await watch("s=waiting&iw=saved", 3000));
+  check("äldre belöning: kunden hinner se den", gone.length === 0 && await p.getByRole("button", { name: "Lös in nu" }).isVisible() && await p.getByText("+1 stämpel").isVisible() && await p.getByText("Öppnar Google Wallet …").isVisible());
+  await p.screenshot({ path: "shots/wallet-vantar.png", fullPage: true }); await p.waitForTimeout(1700);
+  check("…sedan öppnas Wallet efter ungefär 3,8 s", gone.length === 1 && gone[0].url === INTENT && gone[0].ms > 3600 && gone[0].ms < 4900, JSON.stringify(gone.map((x) => x.ms))); await p.close();
+  ({ p, gone } = await watch("s=waiting&iw=saved", 900)); await p.getByRole("button", { name: "Lös in nu" }).click(); await p.waitForTimeout(4600);
+  check("den som trycker på belöningen stannar", gone.length === 0 && await p.getByRole("dialog").isVisible() && await p.getByText("Kortet i Google Wallet är uppdaterat.").isVisible(), JSON.stringify(gone)); await p.close();
+  ({ p, gone } = await watch("s=tier&iw=saved", 900)); await p.getByRole("button", { name: "Visa sifferkod i stället" }).click(); await p.waitForTimeout(4600);
+  check("medan sifferkoden visas öppnas inget", gone.length === 0 && await p.getByText("482 913").isVisible(), JSON.stringify(gone)); await p.close();
+  for (const [s, knapp] of [["tier", "Samla vidare"], ["waiting", "Inte nu"], ["full", "Inte nu"]]) {
+    ({ p, gone } = await watch(`s=${s}&iw=saved`, 900)); const t = Date.now(); await p.getByRole("button", { name: knapp }).click(); await p.waitForTimeout(900);
+    check(`${s}, ${knapp}: klar med sidan, Wallet öppnas direkt`, gone.length === 1 && gone[0].url === INTENT, JSON.stringify(gone.map((x) => x.ms)) + " " + (Date.now() - t)); await p.close();
+  }
+  for (const [s, text] of [["dailyfree", "Du har redan fått dagens stämpel här"], ["cooldownfree", "Redan stämplad"]]) {
+    ({ p, gone } = await watch(`s=${s}&iw=saved`, 3000)); const lugn = gone.length === 0 && await p.getByText(text).isVisible(); await p.waitForTimeout(1700);
+    check(`${s}: kunden hinner läsa varför, sedan öppnas Wallet`, lugn && gone.length === 1 && gone[0].ms > 3600, JSON.stringify(gone.map((x) => x.ms))); await p.close();
+  }
+  for (const s of ["daily", "cooldown", "pending"]) {   // blippade för att lösa in
+    ({ p, gone } = await watch(`s=${s}&iw=saved`, 4900)); check(`${s} med en belöning som väntar: sidan ligger kvar`, gone.length === 0 && await p.getByRole("button", { name: "Lös in nu" }).isVisible(), JSON.stringify(gone)); await p.close();
+  }
+  ({ p, gone } = await watch("s=again&iw=stale", 10400)); await p.evaluate(() => { window.__iw = "saved"; document.dispatchEvent(new Event("visibilitychange")); }); await p.waitForTimeout(1200);
+  check("svaret kom först när kunden var tillbaka: inget öppnas", gone.length === 0 && await p.getByText("Kortet i Google Wallet är uppdaterat.").isVisible() && await p.getByRole("link", OPEN).isVisible(), JSON.stringify(gone)); await p.close();
+  // Första stämpeln direkt till Wallet: når den en belöning får inlösen vara i fred
+  ({ p, gone } = await watch("s=start&p=android&tier1=1")); await p.getByRole("button", { name: /Google Wallet/ }).first().click(); await p.getByRole("button", { name: "Lös in nu" }).waitFor(); await redeemNow(p); await p.waitForTimeout(2000);
+  check("första stämpeln gav en belöning: Google öppnas inte ovanpå Inlöst!", gone.length === 0 && !(await log(p)).some((x) => x.startsWith("google ")) && await p.getByRole("heading", { name: "Inlöst!" }).isVisible(), JSON.stringify(await log(p))); await p.close();
+
   ({ p, gone } = await watch("s=again&iw=saved&o=0&w=1", 2800)); check("testläget öppnar även när det är avstängt", gone.length === 1); await p.close();
   ({ p, gone } = await watch("s=again&iw=saved&o=700", 1500)); check("servern bestämmer tiden", gone.length === 1 && gone[0].ms < 1400, JSON.stringify(gone.map((x) => x.ms))); await p.close();
   ({ p, gone } = await watch("s=again&iw=saved", 2600, true)); check("omladdad sida öppnar inte Wallet", gone.length === 0 && await p.getByRole("link", OPEN).isVisible()); await p.close();

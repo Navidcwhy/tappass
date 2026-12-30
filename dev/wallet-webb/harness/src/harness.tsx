@@ -42,6 +42,10 @@ const api: WebApi = {
       case "tier": card = jernet(3); return st(card, { ok: true, stamps: 3, stamps_added: 1, complete: false }, true);
       case "full": case "wrongtag": card = jernet(9); return st(card, { ok: true, stamps: 9, stamps_added: 1, complete: true, carry_over: 0 }, true);
       case "double": return st(jernet(6, { bonusUntil: null }), { ok: true, stamps: 6, stamps_added: 2, bonus_applied: true }, true);
+      // En äldre belöning väntar (kunden samlar vidare), och dagens stämpel redan tagen utan någon belöning
+      case "waiting": card = jernet(4); return st(card, { ok: true, stamps: 4, stamps_added: 1, complete: false }, true);
+      case "dailyfree": return st(jernet(2), { ok: false, error: "web_daily", stamps: 2 }, true);
+      case "cooldownfree": return st(jernet(2), { ok: false, error: "cooldown", retry_after_seconds: 42, retry_after_minutes: 1 }, true);
       case "daily": return st(jernet(4), { ok: false, error: "web_daily", stamps: 4 }, true);
       case "cooldown": return st(jernet(4), { ok: false, error: "cooldown", retry_after_seconds: 42, retry_after_minutes: 1 }, true);
       case "pending": card = jernet(5, { pending: true, pendingTier: 5, pendingReward: "Gratis efterrätt", code: "482913" });

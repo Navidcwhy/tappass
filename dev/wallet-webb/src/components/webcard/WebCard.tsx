@@ -818,19 +818,19 @@ function CodeView({
   );
 }
 
-// Kör en gång när knappen visas (kunden valde Wallet redan på startsidan)
-function useAuto(auto: boolean, delay: number, run: () => Promise<void>) {
+// Kör en gång när auto blir sant (kunden valde Wallet redan på startsidan, eller kortet finns där)
+function useAuto(auto: boolean, delay: () => number, run: () => Promise<void>) {
   const done = useRef(false);
-  const latest = useRef(run);
-  latest.current = run;
+  const latest = useRef({ delay, run });
+  latest.current = { delay, run };
   useEffect(() => {
     if (!auto || done.current) return;
     const t = window.setTimeout(() => {
       done.current = true;
-      void latest.current();
-    }, delay);
+      void latest.current.run();
+    }, latest.current.delay());
     return () => window.clearTimeout(t);
-  }, [auto, delay]);
+  }, [auto]);
 }
 
 const GoogleWalletImage = ({ lang, copy }: { lang: Lang; copy: Copy }) => (
@@ -983,14 +983,15 @@ function GoogleWalletOpen({
   auto: boolean;
   openAt: number;
 }) {
-  const [opening, setOpening] = useState(auto);
-  const [delay] = useState(() => Math.max(300, openAt - Date.now())); // stämpeln ska hinna synas
+  const [opened, setOpened] = useState(false);
+  const delay = () => Math.max(300, openAt - Date.now()); // stämpeln ska hinna synas
   useAuto(auto, delay, async () => {
-    if (url && document.visibilityState === "visible") {
+    const late = Date.now() > openAt + 8000; // kom svaret först när kunden var tillbaka på sidan?
+    if (url && !late && document.visibilityState === "visible") {
       window.location.href = intentUrl(url);
       await new Promise((done) => window.setTimeout(done, 2500));
     }
-    setOpening(false);
+    setOpened(true);
   });
   return (
     <div className="mt-6">
@@ -1000,7 +1001,7 @@ function GoogleWalletOpen({
         </a>
       ) : null}
       <p className="mt-2 text-center text-sm text-[var(--canvas)]/65" aria-live="polite">
-        {opening ? copy.openingGoogle : synced ? copy.googleUpdated : copy.googleSoon}
+        {auto && !opened ? copy.openingGoogle : synced ? copy.googleUpdated : copy.googleSoon}
       </p>
     </div>
   );
@@ -1029,7 +1030,7 @@ function GoogleWalletButton({
     }
   };
   // Stämpeln hinner synas innan Google öppnas
-  useAuto(auto, 900, add);
+  useAuto(auto, () => 900, add);
   // Tillbaka från Google: sidan ligger kvar, eller kommer ur webbläsarens minne, med knappen låst
   useEffect(() => {
     const unlock = () => {
@@ -1085,7 +1086,7 @@ function AppleWalletButton({
     setBusy(false);
   };
   // Direkt: Safari öppnar kortet utan fråga så länge trycket är färskt
-  useAuto(auto, 0, add);
+  useAuto(auto, () => 0, add);
   return (
     <div className="mt-6">
       <button
@@ -1119,6 +1120,7 @@ function Keyframes() {
 }
 
 // ── Kortet med belöning, Wallet och appen ─────────────────────────────────
+const READ_MS = 2200; // extra tid innan Google Wallet öppnas när det finns något att läsa eller lösa in
 type Done = { title: string; place: string; at: Date; carry: number; already: boolean };
 
 function CardScreen(props: {
@@ -1271,22 +1273,28 @@ function CardScreen(props: {
   const showPanel = readyOptions(card).length > 0 && !hidden;
   const googleOn = props.platform !== "ios" && (!!state.live?.google || walletTest);
   const appleOn = props.platform === "ios" && (!!state.live?.apple || walletTest);
-  // En klar belöning visas först: då öppnas inte Wallet av sig självt
-  const reward = readyOptions(card).length > 0;
-  const auto = !!props.autoWallet && !reward;
+  // Avgörs när stämpeln tas. Efter en inlösen ska "Inlöst!" stå kvar, så att personalen ser den.
+  const [auto] = useState(() => !!props.autoWallet && readyOptions(card).length === 0);
   // Finns kortet redan i Wallet ska sidan bara vara en kvittens på stämpeln
   const kind: WalletKind | null = googleOn ? "google" : appleOn ? "apple" : null;
   const has = kind !== null && !props.autoWallet && !!state.wallet?.[kind];
   const wallet = useWalletStatus(api, card.slug, has || made ? kind : null);
   const add = wallet.is === "none" || made;
   const openMs = state.live?.open || (walletTest ? 1800 : 0); // 0 = Wallet öppnas inte av sig självt
+  // Wallet öppnas av sig självt när kunden inte har något kvar att göra på sidan. Den ligger kvar när en
+  // belöning nåddes med den här stämpeln, när kunden blippade för att lösa in en och efter ett tryck på
+  // belöningen. Väntar en äldre belöning, eller är dagens stämpel redan tagen, får kunden READ_MS till.
+  const [waiting] = useState(() => readyOptions(card).length > 0);
+  const [stay, setStay] = useState(() =>
+    props.event?.ok
+      ? !!crossed || card.pending || card.stamps >= card.needed
+      : waiting || !["web_daily", "cooldown"].includes(props.event?.error ?? ""),
+  );
+  const [openAt, setOpenAt] = useState(
+    () => shownAt + openMs + (waiting || !props.event?.ok ? READ_MS : 0),
+  );
   const autoOpen =
-    !!props.autoOpen &&
-    props.platform === "android" &&
-    !props.inApp &&
-    !!props.event?.ok &&
-    !reward &&
-    openMs > 0;
+    !!props.autoOpen && props.platform === "android" && !props.inApp && !stay && openMs > 0;
 
   return (
     <>
@@ -1294,18 +1302,24 @@ function CardScreen(props: {
       <EventBanner result={props.event} card={card} copy={copy} />
       <CardFace card={card} copy={copy} fresh={props.fresh ?? 0} />
       {showPanel ? (
-        <RewardPanel
-          card={card}
-          copy={copy}
-          canTap={!!token}
-          busy={busy}
-          error={error}
-          onRedeem={(o) => setConfirm(o)}
-          onCode={showCode}
-          onCancelSaved={cancelSaved}
-          onDismiss={() => setHidden(true)}
-          dismissLabel={crossed && !crossed.full ? copy.keepCollecting : copy.notNow}
-        />
+        <div onPointerDownCapture={() => setStay(true)} onClickCapture={() => setStay(true)}>
+          <RewardPanel
+            card={card}
+            copy={copy}
+            canTap={!!token}
+            busy={busy}
+            error={error}
+            onRedeem={(o) => setConfirm(o)}
+            onCode={showCode}
+            onCancelSaved={cancelSaved}
+            onDismiss={() => {
+              setHidden(true);
+              setStay(false); // samlar vidare: klar med sidan
+              setOpenAt(Date.now());
+            }}
+            dismissLabel={crossed && !crossed.full ? copy.keepCollecting : copy.notNow}
+          />
+        </div>
       ) : null}
       {wallet.is === "checking" && !made ? (
         <p
@@ -1322,7 +1336,7 @@ function CardScreen(props: {
           url={wallet.url}
           synced={wallet.synced}
           auto={autoOpen && wallet.synced}
-          openAt={shownAt + openMs}
+          openAt={openAt}
         />
       ) : googleOn && add ? (
         <GoogleWalletButton lang={props.lang} copy={copy} auto={auto} onAdd={onAddWallet} />
